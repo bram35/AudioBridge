@@ -1,0 +1,1 @@
+{"name":"textbridge-desktop","version":"1.0.0","description":"TextBridge desktop application","main":"main.js","scripts":{"start":"electron ."},"dependencies":{"ws":"^8.18.0"},"devDependencies":{"electron":"^45.5.0"}}
