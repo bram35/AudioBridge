@@ -1,7 +1,6 @@
 
 const http = require('http');
 const fs = require('fs');
-const path = require('path');
 const mime = require('mime-types');
 
 class HttpMusicService {
@@ -19,7 +18,7 @@ class HttpMusicService {
             );
 
             const match = url.pathname.match(
-                /^\/(music|cover)\/(\d+)$/
+                /^\/(music|cover|playlist-cover)\/(\d+)$/
             );
 
             if (!match) {
@@ -29,17 +28,37 @@ class HttpMusicService {
             }
 
             const [, type, id] = match;
-            const song = this.musicModel.getSongById(Number(id));
+            const numericId = Number(id);
 
-            if (!song) {
-                response.writeHead(404);
-                response.end('Nummer niet gevonden');
-                return;
+            let filePath = null;
+
+            if (type === 'music' || type === 'cover') {
+                const song = this.musicModel.getSongById(numericId);
+
+                if (!song) {
+                    response.writeHead(404);
+                    response.end('Nummer niet gevonden');
+                    return;
+                }
+
+                filePath = type === 'music'
+                    ? song.file_path
+                    : song.cover_path;
             }
 
-            const filePath = type === 'music'
-                ? song.file_path
-                : song.cover_path;
+            if (type === 'playlist-cover') {
+                const playlist = this.musicModel
+                    .getPlaylists()
+                    .find(item => item.id === numericId);
+
+                if (!playlist) {
+                    response.writeHead(404);
+                    response.end('Playlist niet gevonden');
+                    return;
+                }
+
+                filePath = playlist.cover_path;
+            }
 
             if (!filePath || !fs.existsSync(filePath)) {
                 response.writeHead(404);

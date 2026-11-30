@@ -2,6 +2,8 @@ import AudioService from '../services/AudioService';
 import { Song } from '../models/Song';
 
 export default class PlaybackController {
+    private getQueue: () => Song[];
+
     constructor(
         private audio: AudioService,
         private getSongs: () => Song[],
@@ -10,8 +12,11 @@ export default class PlaybackController {
         private sendCommand: (command: string, songId?: number, currentTime?: number) => void,
         private getConnected: () => boolean,
         private getCurrentTime: () => number,
-        private pcBaseUrl: string
-    ) {}
+        private pcBaseUrl: string,
+        getQueue?: () => Song[]
+    ) {
+        this.getQueue = getQueue ?? getSongs;
+    }
 
     playSong(song: Song, synchronize = true): boolean {
         const source = song.localPath || `${this.pcBaseUrl}/music/${song.id}`;
@@ -34,8 +39,12 @@ export default class PlaybackController {
         const current = this.getCurrentSong();
 
         if (!current) {
-            const first = this.getSongs()[0];
-            if (first) this.playSong(first);
+            const first = this.getQueue()[0] || this.getSongs()[0];
+
+            if (first) {
+                this.playSong(first);
+            }
+
             return;
         }
 
@@ -61,11 +70,17 @@ export default class PlaybackController {
 
         if (data.command === 'select') {
             const song = songs.find(item => item.id === data.songId);
-            if (song) this.playSong(song, false);
+
+            if (song) {
+                this.playSong(song, false);
+            }
         } else if (data.command === 'play') {
             if (data.songId && data.songId !== this.getCurrentSong()?.id) {
                 const song = songs.find(item => item.id === data.songId);
-                if (song) this.playSong(song, false);
+
+                if (song) {
+                    this.playSong(song, false);
+                }
             } else {
                 this.audio.resume();
             }
@@ -83,13 +98,17 @@ export default class PlaybackController {
     handleRemoteState(state: any): void {
         if (state.songId !== null) {
             const song = this.getSongs().find(item => item.id === state.songId);
+
             if (song && song.id !== this.getCurrentSong()?.id) {
                 this.playSong(song, false);
             }
         }
 
-        if (state.isPlaying) this.audio.resume();
-        else this.audio.pause();
+        if (state.isPlaying) {
+            this.audio.resume();
+        } else {
+            this.audio.pause();
+        }
     }
 
     seek(seconds: number): void {
@@ -98,14 +117,20 @@ export default class PlaybackController {
     }
 
     private move(direction: 1 | -1, synchronize: boolean): void {
-        const songs = this.getSongs();
-        if (songs.length === 0) return;
+        const queue = this.getQueue();
+        const songs = queue.length > 0 ? queue : this.getSongs();
+
+        if (songs.length === 0) {
+            return;
+        }
 
         const currentIndex = songs.findIndex(
             song => song.id === this.getCurrentSong()?.id
         );
 
-        const nextIndex = (currentIndex + direction + songs.length) % songs.length;
+        const nextIndex =
+            (currentIndex + direction + songs.length) % songs.length;
+
         this.playSong(songs[nextIndex], synchronize);
     }
 }
