@@ -13,6 +13,14 @@ class MusicModel {
         this.database = database;
     }
 
+    getSongById(id) {
+        return this.database.prepare(`
+            SELECT *
+            FROM songs
+            WHERE id = ?
+        `).get(id);
+    }
+
     async findAudioFiles(folderPath) {
         const audioFiles = [];
         const folders = [folderPath];

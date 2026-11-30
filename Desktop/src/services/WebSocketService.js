@@ -1,13 +1,23 @@
 
 const { WebSocketServer, WebSocket } = require('ws');
 const os = require('os');
+const fs = require('fs');
 
 class WebSocketService {
-    constructor(port) {
+    constructor(port, musicModel) {
         this.port = port;
+        this.musicModel = musicModel;
         this.server = null;
         this.clients = new Set();
         this.onStatusChange = null;
+        this.onPlaybackCommand = null;
+
+        this.playbackState = {
+            songId: null,
+            isPlaying: false,
+            currentTime: 0,
+            updatedAt: Date.now()
+        };
     }
 
     getLocalAddresses() {
@@ -37,9 +47,76 @@ class WebSocketService {
         this.onStatusChange = callback;
     }
 
+    setOnPlaybackCommand(callback) {
+        this.onPlaybackCommand = callback;
+    }
+
     notifyStatusChange() {
         if (this.onStatusChange) {
             this.onStatusChange();
+        }
+    }
+
+    sendToClient(client, message) {
+        if (client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify(message));
+        }
+    }
+
+    broadcast(message) {
+        for (const client of this.clients) {
+            this.sendToClient(client, message);
+        }
+    }
+
+    updatePlaybackState(state) {
+        this.playbackState = {
+            ...this.playbackState,
+            ...state,
+            updatedAt: Date.now()
+        };
+
+        this.broadcast({
+            type: 'playback-state',
+            state: this.playbackState
+        });
+    }
+
+    handleMessage(socket, rawMessage) {
+        let message;
+
+        try {
+            message = JSON.parse(rawMessage.toString());
+        } catch {
+            console.warn('Ongeldig WebSocket-bericht ontvangen.');
+            return;
+        }
+
+        if (message.type !== 'playback-command') {
+            return;
+        }
+
+        const allowedCommands = [
+            'play',
+            'pause',
+            'select',
+            'next',
+            'previous',
+            'seek'
+        ];
+
+        if (!allowedCommands.includes(message.command)) {
+            return;
+        }
+
+        if (this.onPlaybackCommand) {
+            this.onPlaybackCommand({
+                command: message.command,
+                songId: message.songId ?? null,
+                currentTime: Number.isFinite(message.currentTime)
+                    ? Math.max(0, message.currentTime)
+                    : 0
+            });
         }
     }
 
@@ -61,7 +138,35 @@ class WebSocketService {
             console.log('Mobiele app verbonden');
 
             this.clients.add(socket);
+
+            this.sendToClient(socket, {
+                type: 'playback-state',
+                state: this.playbackState
+            });
+
+            const songs = this.musicModel.getSongs().map(song => ({
+                id: song.id,
+                title: song.title,
+                artist: song.artist,
+                album: song.album,
+                duration: song.duration,
+                format: song.format,
+                fileSize: fs.statSync(song.file_path).size,
+                coverUrl: song.cover_path
+                    ? `http://${this.getLocalAddresses()[0]}:3002/cover/${song.id}`
+                    : null
+            }));
+
+            this.sendToClient(socket, {
+                type: 'library',
+                songs
+            });
+
             this.notifyStatusChange();
+
+            socket.on('message', rawMessage => {
+                this.handleMessage(socket, rawMessage);
+            });
 
             socket.on('close', () => {
                 this.clients.delete(socket);
@@ -79,40 +184,17 @@ class WebSocketService {
         });
     }
 
-    sendText(text) {
-        if (typeof text !== 'string' || !text.trim()) {
-            return false;
-        }
-
-        const message = JSON.stringify({
-            type: 'text',
-            content: text,
-            timestamp: Date.now()
-        });
-
-        let sent = false;
-
-        for (const client of this.clients) {
-            if (client.readyState === WebSocket.OPEN) {
-                client.send(message);
-                sent = true;
-            }
-        }
-
-        return sent;
-    }
-
     close() {
-        if (this.server) {
-            this.server.close();
-            this.server = null;
-        }
-
         for (const client of this.clients) {
             client.close();
         }
 
         this.clients.clear();
+
+        if (this.server) {
+            this.server.close();
+            this.server = null;
+        }
     }
 }
 

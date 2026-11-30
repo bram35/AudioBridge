@@ -4,6 +4,7 @@ const path = require('path');
 
 const DatabaseService = require('./src/services/DatabaseService');
 const WebSocketService = require('./src/services/WebSocketService');
+const HttpMusicService = require('./src/services/HttpMusicService');
 
 const ConnectionController = require('./src/controllers/ConnectionController');
 const MusicController = require('./src/controllers/MusicController');
@@ -11,10 +12,12 @@ const MusicController = require('./src/controllers/MusicController');
 const MusicModel = require('./src/models/MusicModel');
 
 const PORT = 3001;
+const HTTP_PORT = 3002;
 
 let mainWindow;
 let databaseService;
 let webSocketService;
+let httpMusicService;
 let connectionController;
 
 function createWindow() {
@@ -42,15 +45,20 @@ app.whenReady().then(() => {
     databaseService = new DatabaseService(app.getPath('userData'));
     databaseService.initialize();
 
-    webSocketService = new WebSocketService(PORT);
+    const musicModel = new MusicModel(databaseService.getDatabase());
+
+    webSocketService = new WebSocketService(PORT, musicModel);
+
+    httpMusicService = new HttpMusicService(
+        musicModel,
+        HTTP_PORT
+    );
 
     connectionController = new ConnectionController(
         ipcMain,
         webSocketService,
         () => mainWindow
     );
-
-    const musicModel = new MusicModel(databaseService.getDatabase());
 
     const musicController = new MusicController(
         ipcMain,
@@ -66,8 +74,14 @@ app.whenReady().then(() => {
         connectionController.updateStatus();
     });
 
+    webSocketService.setOnPlaybackCommand(command => {
+        connectionController.sendPlaybackCommand(command);
+    });
+
     createWindow();
+
     webSocketService.start();
+    httpMusicService.start();
 });
 
 app.on('window-all-closed', () => {
@@ -79,6 +93,10 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
     if (webSocketService) {
         webSocketService.close();
+    }
+
+    if (httpMusicService) {
+        httpMusicService.close();
     }
 
     if (databaseService) {
