@@ -8,6 +8,7 @@
     },
     "dependencies": {
         "better-sqlite3": "^13.2.0",
+        "mime-types": "^3.0.2",
         "music-metadata": "^13.0.3",
         "ws": "^8.18.0"
     },

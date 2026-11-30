@@ -1,9 +1,5 @@
-
-const messageInput = document.getElementById('message');
-const sendButton = document.getElementById('send');
 const statusElement = document.getElementById('status');
 const addressesElement = document.getElementById('addresses');
-const resultElement = document.getElementById('result');
 
 const importButton = document.getElementById('import-music');
 const refreshButton = document.getElementById('refresh-music');
@@ -29,6 +25,7 @@ const volume = document.getElementById('volume');
 let songs = [];
 let currentSongIndex = -1;
 let isSeeking = false;
+let lastStateUpdate = 0;
 
 function updateStatus(data) {
     statusElement.textContent =
@@ -65,7 +62,6 @@ function formatDuration(seconds) {
 async function loadSongs() {
     try {
         songs = await window.bridge.getSongs();
-
         renderSongs();
     } catch (error) {
         musicResult.textContent =
@@ -167,7 +163,6 @@ async function playSong(index) {
 
     try {
         await audio.play();
-        playPauseButton.textContent = 'Ⅱ';
     } catch (error) {
         console.error('Afspelen mislukt:', error);
         playPauseButton.textContent = '▶';
@@ -186,13 +181,11 @@ async function togglePlayback() {
     if (audio.paused) {
         try {
             await audio.play();
-            playPauseButton.textContent = 'Ⅱ';
         } catch (error) {
             console.error('Afspelen mislukt:', error);
         }
     } else {
         audio.pause();
-        playPauseButton.textContent = '▶';
     }
 }
 
@@ -218,6 +211,24 @@ function playPrevious() {
     playSong(previousIndex);
 }
 
+function publishPlaybackState(force = false) {
+    const now = Date.now();
+
+    if (!force && now - lastStateUpdate < 1000) {
+        return;
+    }
+
+    lastStateUpdate = now;
+
+    const song = songs[currentSongIndex];
+
+    window.bridge.updatePlaybackState({
+        songId: song ? song.id : null,
+        isPlaying: !audio.paused,
+        currentTime: audio.currentTime || 0
+    });
+}
+
 function updateProgress() {
     if (isSeeking) return;
 
@@ -233,24 +244,74 @@ function updateProgress() {
 
     totalTimeElement.textContent =
         formatDuration(audio.duration);
+
+    publishPlaybackState();
+}
+
+async function handlePlaybackCommand(command) {
+    if (!command) return;
+
+    switch (command.command) {
+        case 'select': {
+            const index = songs.findIndex(
+                song => song.id === command.songId
+            );
+
+            if (index !== -1) {
+                await playSong(index);
+            }
+
+            break;
+        }
+
+        case 'play': {
+            if (
+                command.songId !== null &&
+                command.songId !== undefined
+            ) {
+                const index = songs.findIndex(
+                    song => song.id === command.songId
+                );
+
+                if (index !== -1 && index !== currentSongIndex) {
+                    await playSong(index);
+                    break;
+                }
+            }
+
+            try {
+                await audio.play();
+            } catch (error) {
+                console.error('Afspelen mislukt:', error);
+            }
+
+            break;
+        }
+
+        case 'pause':
+            audio.pause();
+            break;
+
+        case 'next':
+            playNext();
+            break;
+
+        case 'previous':
+            playPrevious();
+            break;
+
+        case 'seek':
+            if (Number.isFinite(command.currentTime)) {
+                audio.currentTime = command.currentTime;
+                publishPlaybackState(true);
+            }
+
+            break;
+    }
 }
 
 window.bridge.onStatus(updateStatus);
-
-sendButton.addEventListener('click', async () => {
-    const message = messageInput.value.trim();
-
-    if (!message) return;
-
-    const sent = await window.bridge.sendText(message);
-
-    if (sent) {
-        resultElement.textContent = 'Bericht verstuurd!';
-        messageInput.value = '';
-    } else {
-        resultElement.textContent = 'Geen mobiele app verbonden.';
-    }
-});
+window.bridge.onPlaybackCommand(handlePlaybackCommand);
 
 importButton.addEventListener('click', async () => {
     importButton.disabled = true;
@@ -289,10 +350,12 @@ nextButton.addEventListener('click', playNext);
 
 audio.addEventListener('play', () => {
     playPauseButton.textContent = 'Ⅱ';
+    publishPlaybackState(true);
 });
 
 audio.addEventListener('pause', () => {
     playPauseButton.textContent = '▶';
+    publishPlaybackState(true);
 });
 
 audio.addEventListener('timeupdate', updateProgress);
@@ -322,6 +385,7 @@ progress.addEventListener('input', () => {
 progress.addEventListener('change', () => {
     audio.currentTime = Number(progress.value);
     isSeeking = false;
+    publishPlaybackState(true);
 });
 
 volume.addEventListener('input', () => {
