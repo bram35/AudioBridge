@@ -5,6 +5,10 @@ contextBridge.exposeInMainWorld('bridge', {
 
     sendText: (text) => ipcRenderer.invoke('send-text', text),
 
+    getSongs: () => ipcRenderer.invoke('get-songs'),
+
+    scanMusicFolder: () => ipcRenderer.invoke('scan-music-folder'),
+
     onStatus: (callback) => {
         ipcRenderer.removeAllListeners('connection-status');
 
