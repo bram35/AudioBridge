@@ -3,6 +3,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 const os = require('os');
 const path = require('path');
 const fs = require('fs/promises');
+const { pathToFileURL } = require('url');
 const Database = require('better-sqlite3');
 
 let mainWindow;
@@ -46,9 +47,17 @@ function initializeDatabase() {
             album TEXT,
             duration REAL,
             format TEXT,
+            cover_path TEXT,
             added_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
     `);
+
+    const columns = database.prepare('PRAGMA table_info(songs)').all();
+    const hasCoverPath = columns.some(column => column.name === 'cover_path');
+
+    if (!hasCoverPath) {
+        database.exec('ALTER TABLE songs ADD COLUMN cover_path TEXT');
+    }
 
     console.log('Muziekdatabase geopend:', databasePath);
 }
@@ -133,6 +142,17 @@ async function findAudioFiles(folderPath) {
     return audioFiles;
 }
 
+async function getCoverPath(filePath) {
+    const coverPath = path.join(path.dirname(filePath), 'cover.jpg');
+
+    try {
+        await fs.access(coverPath);
+        return coverPath;
+    } catch {
+        return null;
+    }
+}
+
 async function scanMusicFolder(folderPath) {
     const { parseFile } = await import('music-metadata');
 
@@ -145,7 +165,8 @@ async function scanMusicFolder(folderPath) {
             artist,
             album,
             duration,
-            format
+            format,
+            cover_path
         )
         VALUES (
             @file_path,
@@ -153,14 +174,16 @@ async function scanMusicFolder(folderPath) {
             @artist,
             @album,
             @duration,
-            @format
+            @format,
+            @cover_path
         )
         ON CONFLICT(file_path) DO UPDATE SET
             title = excluded.title,
             artist = excluded.artist,
             album = excluded.album,
             duration = excluded.duration,
-            format = excluded.format
+            format = excluded.format,
+            cover_path = excluded.cover_path
     `);
 
     let imported = 0;
@@ -169,14 +192,17 @@ async function scanMusicFolder(folderPath) {
     for (const filePath of audioFiles) {
         try {
             const metadata = await parseFile(filePath);
+            const coverPath = await getCoverPath(filePath);
 
             insertSong.run({
                 file_path: filePath,
-                title: metadata.common.title || path.basename(filePath, path.extname(filePath)),
+                title: metadata.common.title ||
+                    path.basename(filePath, path.extname(filePath)),
                 artist: metadata.common.artist || 'Onbekende artiest',
                 album: metadata.common.album || 'Onbekend album',
                 duration: metadata.format.duration || 0,
-                format: path.extname(filePath).replace('.', '').toUpperCase()
+                format: path.extname(filePath).replace('.', '').toUpperCase(),
+                cover_path: coverPath
             });
 
             imported++;
@@ -225,11 +251,19 @@ ipcMain.handle('send-text', (event, text) => {
 });
 
 ipcMain.handle('get-songs', () => {
-    return database.prepare(`
+    const songs = database.prepare(`
         SELECT *
         FROM songs
         ORDER BY artist COLLATE NOCASE, title COLLATE NOCASE
     `).all();
+
+    return songs.map(song => ({
+        ...song,
+        fileUrl: pathToFileURL(song.file_path).href,
+        coverUrl: song.cover_path
+            ? `${pathToFileURL(song.cover_path).href}?updated=${Date.now()}`
+            : null
+    }));
 });
 
 ipcMain.handle('scan-music-folder', async () => {
@@ -261,10 +295,10 @@ ipcMain.handle('scan-music-folder', async () => {
 
 function createWindow() {
     mainWindow = new BrowserWindow({
-        width: 850,
-        height: 750,
-        minWidth: 550,
-        minHeight: 500,
+        width: 1000,
+        height: 850,
+        minWidth: 650,
+        minHeight: 600,
         title: 'TextBridge',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
