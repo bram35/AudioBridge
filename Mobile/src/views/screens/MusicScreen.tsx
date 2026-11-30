@@ -1,22 +1,55 @@
+
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import {
+    Alert,
+    Image,
+    ScrollView,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
+} from 'react-native';
+
+import {
+    SafeAreaProvider,
+    SafeAreaView,
+    useSafeAreaInsets
+} from 'react-native-safe-area-context';
+
+import * as ImagePicker from 'expo-image-picker';
+
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 
-import { Song, RemoteSong } from '../../models/Song';
+import type { Song, RemoteSong } from '../../models/Song';
+import type { Album } from '../../models/Album';
+import type { Playlist } from '../../models/Playlist';
+
 import DatabaseService from '../../services/DatabaseService';
 import WebSocketService from '../../services/WebSocketService';
 import AudioService from '../../services/AudioService';
 import DownloadService from '../../services/DownloadService';
 
 import MusicModel from '../../models/MusicModel';
+import AlbumModel from '../../models/AlbumModel';
+import PlaylistModel from '../../models/PlaylistModel';
+
 import ConnectionController from '../../controllers/ConnectionController';
 import MusicController from '../../controllers/MusicController';
 import PlaybackController from '../../controllers/PlaybackController';
 import SyncController from '../../controllers/SyncController';
+import AlbumController from '../../controllers/AlbumController';
+import PlaylistController from '../../controllers/PlaylistController';
 
 import SongList from '../components/SongList';
+import QueueList from '../components/QueueList';
 import Player from '../components/Player';
 import SyncModal from '../components/SyncModal';
+
+import AlbumList from '../components/AlbumList';
+import AlbumSongs from '../components/AlbumSongs';
+import PlaylistList from '../components/PlaylistList';
+import PlaylistSongs from '../components/PlaylistSongs';
+
 import styles from '../../styles/styles';
 
 const PC_IP = '192.168.81.219';
@@ -25,34 +58,76 @@ const HTTP_PORT = 3002;
 const WS_URL = `ws://${PC_IP}:${WS_PORT}`;
 const HTTP_BASE_URL = `http://${PC_IP}:${HTTP_PORT}`;
 
+type ScreenView =
+    | 'music'
+    | 'albums'
+    | 'album-detail'
+    | 'playlists'
+    | 'playlist-detail'
+    | 'queue';
+
 export default function MusicScreen() {
+    return (
+        <SafeAreaProvider>
+            <MusicScreenContent />
+        </SafeAreaProvider>
+    );
+}
+
+function MusicScreenContent() {
+    const insets = useSafeAreaInsets();
+
     const [connected, setConnected] = useState(false);
     const [songs, setSongs] = useState<Song[]>([]);
+    const [queue, setQueue] = useState<Song[]>([]);
     const [currentSong, setCurrentSong] = useState<Song | null>(null);
+    const [currentSongIndex, setCurrentSongIndex] = useState(-1);
+
     const [isSeeking, setIsSeeking] = useState(false);
     const [seekValue, setSeekValue] = useState(0);
+
     const [syncVisible, setSyncVisible] = useState(false);
     const [isDownloading, setIsDownloading] = useState(false);
     const [downloadProgress, setDownloadProgress] = useState('');
     const [downloadedIds, setDownloadedIds] = useState<number[]>([]);
 
+    const [activeView, setActiveView] = useState<ScreenView>('music');
+
+    const [albums, setAlbums] = useState<Album[]>([]);
+    const [selectedAlbum, setSelectedAlbum] = useState<Album | null>(null);
+    const [selectedAlbumSongs, setSelectedAlbumSongs] = useState<Song[]>([]);
+
+    const [playlists, setPlaylists] = useState<Playlist[]>([]);
+    const [selectedPlaylist, setSelectedPlaylist] = useState<Playlist | null>(null);
+    const [selectedPlaylistSongs, setSelectedPlaylistSongs] = useState<Song[]>([]);
+    const [newPlaylistName, setNewPlaylistName] = useState('');
+    const [newPlaylistImage, setNewPlaylistImage] =
+        useState<ImagePicker.ImagePickerAsset | null>(null);
+
     const player = useAudioPlayer(null);
     const status = useAudioPlayerStatus(player);
 
     const songsRef = useRef<Song[]>([]);
+    const queueRef = useRef<Song[]>([]);
+    const remoteQueueRef = useRef<RemoteSong[]>([]);
+    const currentSongIndexRef = useRef(-1);
     const currentSongRef = useRef<Song | null>(null);
     const connectedRef = useRef(false);
     const statusRef = useRef(status);
+
     const musicControllerRef = useRef<MusicController | null>(null);
     const connectionControllerRef = useRef<ConnectionController | null>(null);
     const playbackControllerRef = useRef<PlaybackController | null>(null);
     const syncControllerRef = useRef<SyncController | null>(null);
+    const albumControllerRef = useRef<AlbumController | null>(null);
+    const playlistControllerRef = useRef<PlaylistController | null>(null);
 
     statusRef.current = status;
 
     const updateSongs = (updated: Song[]) => {
         songsRef.current = updated;
         setSongs(updated);
+        albumControllerRef.current?.loadAlbums();
     };
 
     const updateCurrentSong = (song: Song) => {
@@ -60,28 +135,95 @@ export default function MusicScreen() {
         setCurrentSong(song);
     };
 
+    const updateQueue = (remoteSongs: RemoteSong[], index: number) => {
+        remoteQueueRef.current = remoteSongs;
+        currentSongIndexRef.current = index;
+
+        const updatedQueue = remoteSongs.map(remoteSong => {
+            const localSong = songsRef.current.find(
+                song => song.id === remoteSong.id
+            );
+
+            return {
+                id: remoteSong.id,
+                title: remoteSong.title ?? localSong?.title ?? 'Onbekend nummer',
+                artist: remoteSong.artist ?? localSong?.artist ?? 'Onbekende artiest',
+                album: remoteSong.album ?? localSong?.album ?? '',
+                duration: remoteSong.duration ?? localSong?.duration ?? 0,
+                format: remoteSong.format ?? localSong?.format ?? null,
+                fileSize: remoteSong.fileSize ?? localSong?.fileSize ?? 0,
+                coverUrl: remoteSong.coverUrl ?? localSong?.coverUrl ?? null,
+                localPath: localSong?.localPath ?? null
+            };
+        });
+
+        queueRef.current = updatedQueue;
+        setQueue(updatedQueue);
+        setCurrentSongIndex(index);
+    };
+
     const formatTime = (seconds: number) => {
         if (!Number.isFinite(seconds)) return '0:00';
+
         const minutes = Math.floor(seconds / 60);
         const remaining = Math.floor(seconds % 60);
+
         return `${minutes}:${String(remaining).padStart(2, '0')}`;
     };
 
     const formatBytes = (bytes: number) => {
         if (!bytes || bytes <= 0) return 'Onbekend';
-        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-        if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+        if (bytes < 1024 * 1024) {
+            return `${(bytes / 1024).toFixed(1)} KB`;
+        }
+
+        if (bytes < 1024 * 1024 * 1024) {
+            return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        }
+
         return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    };
+
+    const selectPlaylistImage = async () => {
+        try {
+            const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+            if (!permission.granted) {
+                Alert.alert(
+                    'Toegang nodig',
+                    'Geef TextBridge toegang tot je fotos om een playlistafbeelding te kiezen.'
+                );
+                return;
+            }
+
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
+                allowsEditing: true,
+                aspect: [1, 1],
+                quality: 0.8,
+                base64: true
+            });
+
+            if (!result.canceled) {
+                setNewPlaylistImage(result.assets[0]);
+            }
+        } catch (error) {
+            console.error('Afbeelding selecteren mislukt:', error);
+            Alert.alert('Fout', 'De afbeelding kon niet worden geselecteerd.');
+        }
     };
 
     useEffect(() => {
         let active = true;
+
         const database = new DatabaseService();
         const webSocket = new WebSocketService();
 
         const initialize = async () => {
             try {
                 await database.initialize();
+
                 const model = new MusicModel(database);
                 const musicController = new MusicController(model);
                 const localSongs = await musicController.loadLocalSongs();
@@ -89,9 +231,14 @@ export default function MusicScreen() {
                 if (!active) return;
 
                 musicControllerRef.current = musicController;
-                updateSongs(localSongs);
+
+                songsRef.current = localSongs;
+                setSongs(localSongs);
+
                 setDownloadedIds(
-                    localSongs.filter(song => song.localPath).map(song => song.id)
+                    localSongs
+                        .filter(song => song.localPath)
+                        .map(song => song.id)
                 );
 
                 const audioService = new AudioService(player);
@@ -106,7 +253,8 @@ export default function MusicScreen() {
                         connectionController.sendCommand(command, songId, currentTime),
                     () => connectedRef.current,
                     () => statusRef.current.currentTime,
-                    HTTP_BASE_URL
+                    HTTP_BASE_URL,
+                    () => queueRef.current
                 );
 
                 const syncController = new SyncController(
@@ -115,15 +263,76 @@ export default function MusicScreen() {
                     HTTP_BASE_URL
                 );
 
+                const albumController = new AlbumController(
+                    new AlbumModel(),
+                    () => songsRef.current,
+                    updatedAlbums => {
+                        setAlbums(updatedAlbums);
+                    },
+                    (album, albumSongs) => {
+                        setSelectedAlbum(album);
+                        setSelectedAlbumSongs(albumSongs);
+                        setActiveView('album-detail');
+                    }
+                );
+
+                const playlistController = new PlaylistController(
+                    new PlaylistModel(),
+                    connectionController,
+                    updatedPlaylists => {
+                        setPlaylists(updatedPlaylists);
+                    },
+                    (playlist, remoteSongs) => {
+                        const mappedSongs = remoteSongs.map(remoteSong => {
+                            const localSong = songsRef.current.find(
+                                song => song.id === remoteSong.id
+                            );
+
+                            if (localSong) {
+                                return {
+                                    ...localSong,
+                                    title: remoteSong.title || localSong.title,
+                                    artist: remoteSong.artist || localSong.artist,
+                                    album: remoteSong.album || localSong.album,
+                                    duration: remoteSong.duration || localSong.duration
+                                };
+                            }
+
+                            return {
+                                ...remoteSong,
+                                artist: remoteSong.artist || '',
+                                album: remoteSong.album || '',
+                                duration: remoteSong.duration || 0,
+                                format: remoteSong.format || null,
+                                fileSize: remoteSong.fileSize || 0,
+                                coverUrl: remoteSong.coverUrl || null,
+                                localPath: null
+                            };
+                        });
+
+                        setSelectedPlaylist(playlist);
+                        setSelectedPlaylistSongs(mappedSongs);
+                        setActiveView('playlist-detail');
+                    },
+                    message => {
+                        Alert.alert('Playlist', message);
+                    }
+                );
+
                 connectionControllerRef.current = connectionController;
                 playbackControllerRef.current = playbackController;
                 syncControllerRef.current = syncController;
+                albumControllerRef.current = albumController;
+                playlistControllerRef.current = playlistController;
+
+                albumController.loadAlbums();
 
                 connectionController.connect(WS_URL, {
                     onConnectionChange: value => {
                         connectedRef.current = value;
                         setConnected(value);
                     },
+
                     onLibrary: async (remoteSongs: RemoteSong[]) => {
                         try {
                             const merged = await musicController.receiveLibrary(
@@ -134,23 +343,62 @@ export default function MusicScreen() {
                             if (!active) return;
 
                             updateSongs(merged);
+
+                            updateQueue(
+                                remoteQueueRef.current,
+                                currentSongIndexRef.current
+                            );
+
                             setDownloadedIds(
-                                merged.filter(song => song.localPath).map(song => song.id)
+                                merged
+                                    .filter(song => song.localPath)
+                                    .map(song => song.id)
                             );
                         } catch (error) {
                             console.error('Bibliotheekfout:', error);
                         }
                     },
+
+                    onAlbums: () => {
+                        if (active) {
+                            albumController.loadAlbums();
+                        }
+                    },
+
+                    onPlaylists: receivedPlaylists => {
+                        if (active) {
+                            playlistController.loadPlaylists(receivedPlaylists);
+                        }
+                    },
+
+                    onPlaylistActionResult: result => {
+                        if (active) {
+                            playlistController.handleActionResult(result);
+                        }
+                    },
+
                     onPlaybackCommand: data => {
                         playbackController.handleRemoteCommand(data);
                     },
-                    onPlaybackState: state => {
-                        playbackController.handleRemoteState(state);
+
+                    onPlaybackState: remoteState => {
+                        playbackController.handleRemoteState(remoteState);
+                    },
+
+                    onQueueState: state => {
+                        updateQueue(
+                            state.queue || [],
+                            state.currentSongIndex ?? -1
+                        );
                     }
                 });
             } catch (error) {
                 console.error('Initialisatiefout:', error);
-                Alert.alert('Fout', 'De lokale muziekbibliotheek kon niet worden geladen.');
+
+                Alert.alert(
+                    'Fout',
+                    'De lokale muziekbibliotheek kon niet worden geladen.'
+                );
             }
         };
 
@@ -163,7 +411,10 @@ export default function MusicScreen() {
         };
     }, []);
 
-    const songsToDownload = songs.filter(song => !downloadedIds.includes(song.id));
+    const songsToDownload = songs.filter(
+        song => !downloadedIds.includes(song.id)
+    );
+
     const totalDownloadSize = songsToDownload.reduce(
         (total, song) => total + song.fileSize,
         0
@@ -171,12 +422,18 @@ export default function MusicScreen() {
 
     const startSync = () => {
         if (!connected) {
-            Alert.alert('Geen verbinding', 'Maak eerst verbinding met je pc om muziek te synchroniseren.');
+            Alert.alert(
+                'Geen verbinding',
+                'Maak eerst verbinding met je pc om muziek te synchroniseren.'
+            );
             return;
         }
 
         if (songsToDownload.length === 0) {
-            Alert.alert('Alles gesynchroniseerd', 'Alle beschikbare nummers staan al op je telefoon.');
+            Alert.alert(
+                'Alles gesynchroniseerd',
+                'Alle beschikbare nummers staan al op je telefoon.'
+            );
             return;
         }
 
@@ -187,7 +444,9 @@ export default function MusicScreen() {
                 { text: 'Annuleren', style: 'cancel' },
                 {
                     text: 'Downloaden',
-                    onPress: () => { void downloadSongs(); }
+                    onPress: () => {
+                        void downloadSongs();
+                    }
                 }
             ]
         );
@@ -195,9 +454,8 @@ export default function MusicScreen() {
 
     const downloadSongs = async () => {
         const controller = syncControllerRef.current;
-        const musicController = musicControllerRef.current;
 
-        if (!controller || !musicController) {
+        if (!controller) {
             Alert.alert('Fout', 'De lokale database is nog niet klaar.');
             return;
         }
@@ -217,7 +475,9 @@ export default function MusicScreen() {
                     const updated = songsRef.current.map(song =>
                         song.id === updatedSong.id ? updatedSong : song
                     );
+
                     updateSongs(updated);
+
                     setDownloadedIds(previous =>
                         previous.includes(updatedSong.id)
                             ? previous
@@ -226,12 +486,18 @@ export default function MusicScreen() {
                 }
             );
 
-            Alert.alert('Synchronisatie voltooid', 'Alle nieuwe nummers zijn opgeslagen op je telefoon.');
+            Alert.alert(
+                'Synchronisatie voltooid',
+                'Alle nieuwe nummers zijn opgeslagen op je telefoon.'
+            );
         } catch (error) {
             console.error('Syncfout:', error);
+
             Alert.alert(
                 'Synchronisatie mislukt',
-                error instanceof Error ? error.message : 'Er is iets misgegaan tijdens het downloaden.'
+                error instanceof Error
+                    ? error.message
+                    : 'Er is iets misgegaan tijdens het downloaden.'
             );
         } finally {
             setIsDownloading(false);
@@ -240,7 +506,8 @@ export default function MusicScreen() {
     };
 
     const playSong = (song: Song) => {
-        const played = playbackControllerRef.current?.playSong(song) ?? false;
+        const played =
+            playbackControllerRef.current?.playSong(song) ?? false;
 
         if (!played) {
             Alert.alert(
@@ -250,18 +517,134 @@ export default function MusicScreen() {
         }
     };
 
-    const playback = playbackControllerRef.current;
+    const openAlbum = (album: Album) => {
+        albumControllerRef.current?.openAlbum(album);
+    };
+
+    const createPlaylist = () => {
+        const name = newPlaylistName.trim();
+
+        if (!name) {
+            Alert.alert('Playlist', 'Vul een naam in.');
+            return;
+        }
+
+        if (!connected) {
+            Alert.alert('Geen verbinding', 'Verbind eerst met je pc.');
+            return;
+        }
+
+        if (newPlaylistImage && !newPlaylistImage.base64) {
+            Alert.alert('Afbeelding', 'De afbeelding kon niet worden gelezen.');
+            return;
+        }
+
+        playlistControllerRef.current?.createPlaylist(
+            name,
+            newPlaylistImage?.base64 || undefined,
+            newPlaylistImage?.mimeType || 'image/jpeg'
+        );
+
+        setNewPlaylistName('');
+        setNewPlaylistImage(null);
+    };
+
+    const openPlaylist = (playlist: Playlist) => {
+        playlistControllerRef.current?.openPlaylist(playlist.id);
+    };
+
+    const deletePlaylist = (playlist: Playlist) => {
+        Alert.alert(
+            'Playlist verwijderen',
+            `Weet je zeker dat je "${playlist.name}" wilt verwijderen?`,
+            [
+                { text: 'Annuleren', style: 'cancel' },
+                {
+                    text: 'Verwijderen',
+                    style: 'destructive',
+                    onPress: () => {
+                        playlistControllerRef.current?.deletePlaylist(playlist.id);
+
+                        if (selectedPlaylist?.id === playlist.id) {
+                            setSelectedPlaylist(null);
+                            setSelectedPlaylistSongs([]);
+                            setActiveView('playlists');
+                        }
+                    }
+                }
+            ]
+        );
+    };
+
+    const addSongToPlaylist = (song: Song) => {
+        if (!selectedPlaylist) return;
+
+        playlistControllerRef.current?.addSong(
+            selectedPlaylist.id,
+            song.id
+        );
+    };
+
+    const removeSongFromPlaylist = (song: Song) => {
+        if (!selectedPlaylist) return;
+
+        playlistControllerRef.current?.removeSong(
+            selectedPlaylist.id,
+            song.id
+        );
+
+        setSelectedPlaylistSongs(previous =>
+            previous.filter(item => item.id !== song.id)
+        );
+    };
+
+    const goBack = () => {
+        if (activeView === 'album-detail') {
+            setActiveView('albums');
+            return;
+        }
+
+        if (activeView === 'playlist-detail') {
+            setActiveView('playlists');
+            return;
+        }
+
+        setActiveView('music');
+    };
+
+    const isMusicActive = activeView === 'music';
+    const isAlbumsActive = activeView === 'albums' || activeView === 'album-detail';
+    const isPlaylistsActive = activeView === 'playlists' || activeView === 'playlist-detail';
+    const isQueueActive = activeView === 'queue';
 
     return (
-        <View style={styles.container}>
+        <SafeAreaView
+            style={styles.container}
+            edges={['top', 'left', 'right']}
+        >
             <View style={styles.header}>
-                <Text style={styles.title}>TextBridge</Text>
+                <View>
+                    <Text style={styles.title}>TextBridge</Text>
+                    <Text style={styles.headerSubtitle}>Music player</Text>
+                </View>
+
                 <View style={styles.headerRight}>
-                    <Text style={styles.connection}>
-                        {connected ? '● Verbonden' : '○ Niet verbonden'}
-                    </Text>
+                    <View style={styles.connectionContainer}>
+                        <View
+                            style={[
+                                styles.connectionDot,
+                                connected
+                                    ? styles.connectionDotConnected
+                                    : styles.connectionDotDisconnected
+                            ]}
+                        />
+                        <Text style={styles.connection}>
+                            {connected ? 'Verbonden' : 'Offline'}
+                        </Text>
+                    </View>
+
                     <TouchableOpacity
-                        style={[styles.syncButton, !connected && styles.syncButtonDisabled]}
+                        style={styles.syncButton}
                         onPress={() => setSyncVisible(true)}
                     >
                         <Text style={styles.syncButtonText}>↻ Sync</Text>
@@ -269,41 +652,312 @@ export default function MusicScreen() {
                 </View>
             </View>
 
-            <Text style={styles.heading}>Muziekbibliotheek</Text>
+            <View style={styles.content}>
+                {(activeView === 'album-detail' || activeView === 'playlist-detail') && (
+                    <TouchableOpacity onPress={goBack} style={styles.backButton}>
+                        <Text style={styles.backButtonText}>‹ Terug</Text>
+                    </TouchableOpacity>
+                )}
 
-            <SongList
-                songs={songs}
-                currentSong={currentSong}
-                downloadedIds={downloadedIds}
-                connected={connected}
-                onSelect={playSong}
-                formatTime={formatTime}
-            />
+                {activeView === 'music' && (
+                    <View style={styles.page}>
+                        <View style={styles.pageHeader}>
+                            <View>
+                                <Text style={styles.heading}>Muziekbibliotheek</Text>
+                                <Text style={styles.pageSubtitle}>
+                                    {songs.length} nummers
+                                </Text>
+                            </View>
+                        </View>
 
-            <Player
-                currentSong={currentSong}
-                playing={status.playing}
-                currentTime={status.currentTime}
-                duration={status.duration}
-                isSeeking={isSeeking}
-                seekValue={seekValue}
-                onToggle={() => playbackControllerRef.current?.toggle(statusRef.current.playing)}
-                onPrevious={() => playbackControllerRef.current?.previous()}
-                onNext={() => playbackControllerRef.current?.next()}
-                onSeekStart={() => {
-                    setIsSeeking(true);
-                    setSeekValue(status.currentTime);
-                }}
-                onSeekChange={value => {
-                    if (isSeeking) setSeekValue(value);
-                }}
-                onSeekComplete={value => {
-                    setSeekValue(value);
-                    setIsSeeking(false);
-                    playbackControllerRef.current?.seek(value);
-                }}
-                formatTime={formatTime}
-            />
+                        <SongList
+                            songs={songs}
+                            currentSong={currentSong}
+                            downloadedIds={downloadedIds}
+                            connected={connected}
+                            onSelect={playSong}
+                            formatTime={formatTime}
+                        />
+                    </View>
+                )}
+
+                {activeView === 'albums' && (
+                    <View style={styles.page}>
+                        <View style={styles.pageHeader}>
+                            <View>
+                                <Text style={styles.heading}>Albums</Text>
+                                <Text style={styles.pageSubtitle}>
+                                    {albums.length} albums
+                                </Text>
+                            </View>
+                        </View>
+
+                        <AlbumList
+                            albums={albums}
+                            onOpenAlbum={openAlbum}
+                        />
+                    </View>
+                )}
+
+                {activeView === 'album-detail' && selectedAlbum && (
+                    <View style={styles.page}>
+                        <AlbumSongs
+                            album={selectedAlbum}
+                            songs={selectedAlbumSongs}
+                            onPlaySong={playSong}
+                        />
+                    </View>
+                )}
+
+                {activeView === 'playlists' && (
+                    <View style={styles.page}>
+                        <View style={styles.pageHeader}>
+                            <View>
+                                <Text style={styles.heading}>Playlists</Text>
+                                <Text style={styles.pageSubtitle}>
+                                    Je eigen muziekcollecties
+                                </Text>
+                            </View>
+                        </View>
+
+                        <View style={styles.createPlaylistContainer}>
+                            <TextInput
+                                value={newPlaylistName}
+                                onChangeText={setNewPlaylistName}
+                                placeholder="Naam van playlist..."
+                                placeholderTextColor="#777777"
+                                style={styles.playlistInput}
+                            />
+
+                            <TouchableOpacity
+                                onPress={selectPlaylistImage}
+                                style={{
+                                    width: 44,
+                                    height: 44,
+                                    borderRadius: 8,
+                                    backgroundColor: '#292929',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    marginRight: 8
+                                }}
+                            >
+                                <Text style={{ color: '#ffffff', fontSize: 20 }}>
+                                    ▧
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={createPlaylist}
+                                style={styles.createPlaylistButton}
+                            >
+                                <Text style={styles.createPlaylistButtonText}>+</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {newPlaylistImage && (
+                            <View style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                marginBottom: 12,
+                                gap: 10
+                            }}>
+                                <Image
+                                    source={{ uri: newPlaylistImage.uri }}
+                                    style={{
+                                        width: 64,
+                                        height: 64,
+                                        borderRadius: 8
+                                    }}
+                                />
+
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ color: '#ffffff' }}>
+                                        Afbeelding geselecteerd
+                                    </Text>
+                                    <Text style={{ color: '#999999', fontSize: 12 }}>
+                                        Wordt gebruikt als playlistcover
+                                    </Text>
+                                </View>
+
+                                <TouchableOpacity
+                                    onPress={() => setNewPlaylistImage(null)}
+                                >
+                                    <Text style={{
+                                        color: '#ff6666',
+                                        fontSize: 14
+                                    }}>
+                                        Verwijderen
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+
+                        <PlaylistList
+                            playlists={playlists}
+                            onOpenPlaylist={openPlaylist}
+                            onDeletePlaylist={deletePlaylist}
+                        />
+                    </View>
+                )}
+
+                {activeView === 'playlist-detail' && selectedPlaylist && (
+                    <View style={styles.page}>
+                        <ScrollView
+                            showsVerticalScrollIndicator={false}
+                            contentContainerStyle={styles.detailContent}
+                        >
+                            <PlaylistSongs
+                                playlist={selectedPlaylist}
+                                songs={selectedPlaylistSongs}
+                                onPlaySong={playSong}
+                                onRemoveSong={removeSongFromPlaylist}
+                            />
+
+                            <Text style={styles.sectionHeading}>
+                                Nummers toevoegen
+                            </Text>
+
+                            {songs.map(song => {
+                                const alreadyAdded = selectedPlaylistSongs.some(
+                                    item => item.id === song.id
+                                );
+
+                                if (alreadyAdded) return null;
+
+                                return (
+                                    <TouchableOpacity
+                                        key={song.id}
+                                        onPress={() => addSongToPlaylist(song)}
+                                        style={styles.addSongRow}
+                                    >
+                                        <View style={styles.addSongInfo}>
+                                            <Text style={styles.addSongTitle}>
+                                                {song.title}
+                                            </Text>
+                                            <Text style={styles.addSongArtist}>
+                                                {song.artist}
+                                            </Text>
+                                        </View>
+
+                                        <Text style={styles.addSongIcon}>+</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
+                    </View>
+                )}
+
+                {activeView === 'queue' && (
+                    <View style={styles.page}>
+                        <View style={styles.pageHeader}>
+                            <View>
+                                <Text style={styles.heading}>Afspeelwachtrij</Text>
+                                <Text style={styles.pageSubtitle}>
+                                    {queue.length} nummers
+                                </Text>
+                            </View>
+                        </View>
+
+                        <QueueList
+                            queue={queue}
+                            currentSongIndex={currentSongIndex}
+                            onPlay={playSong}
+                        />
+                    </View>
+                )}
+            </View>
+
+            <View style={styles.playerContainer}>
+                <Player
+                    currentSong={currentSong}
+                    playing={status.playing}
+                    currentTime={status.currentTime}
+                    duration={status.duration}
+                    isSeeking={isSeeking}
+                    seekValue={seekValue}
+                    onToggle={() =>
+                        playbackControllerRef.current?.toggle(statusRef.current.playing)
+                    }
+                    onPrevious={() => playbackControllerRef.current?.previous()}
+                    onNext={() => playbackControllerRef.current?.next()}
+                    onSeekStart={() => {
+                        setIsSeeking(true);
+                        setSeekValue(status.currentTime);
+                    }}
+                    onSeekChange={value => {
+                        if (isSeeking) setSeekValue(value);
+                    }}
+                    onSeekComplete={value => {
+                        setSeekValue(value);
+                        setIsSeeking(false);
+                        playbackControllerRef.current?.seek(value);
+                    }}
+                    formatTime={formatTime}
+                />
+            </View>
+
+            <View
+                style={[
+                    styles.navigation,
+                    { paddingBottom: Math.max(insets.bottom, 10) }
+                ]}
+            >
+                <TouchableOpacity
+                    style={styles.navigationItem}
+                    onPress={() => setActiveView('music')}
+                >
+                    <Text style={[
+                        styles.navigationIcon,
+                        isMusicActive && styles.navigationActive
+                    ]}>♫</Text>
+                    <Text style={[
+                        styles.navigationLabel,
+                        isMusicActive && styles.navigationActive
+                    ]}>Muziek</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.navigationItem}
+                    onPress={() => setActiveView('albums')}
+                >
+                    <Text style={[
+                        styles.navigationIcon,
+                        isAlbumsActive && styles.navigationActive
+                    ]}>▦</Text>
+                    <Text style={[
+                        styles.navigationLabel,
+                        isAlbumsActive && styles.navigationActive
+                    ]}>Albums</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.navigationItem}
+                    onPress={() => setActiveView('playlists')}
+                >
+                    <Text style={[
+                        styles.navigationIcon,
+                        isPlaylistsActive && styles.navigationActive
+                    ]}>☷</Text>
+                    <Text style={[
+                        styles.navigationLabel,
+                        isPlaylistsActive && styles.navigationActive
+                    ]}>Playlists</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.navigationItem}
+                    onPress={() => setActiveView('queue')}
+                >
+                    <Text style={[
+                        styles.navigationIcon,
+                        isQueueActive && styles.navigationActive
+                    ]}>≡</Text>
+                    <Text style={[
+                        styles.navigationLabel,
+                        isQueueActive && styles.navigationActive
+                    ]}>Wachtrij</Text>
+                </TouchableOpacity>
+            </View>
 
             <SyncModal
                 visible={syncVisible}
@@ -317,6 +971,6 @@ export default function MusicScreen() {
                 onConfirm={startSync}
                 formatBytes={formatBytes}
             />
-        </View>
+        </SafeAreaView>
     );
 }

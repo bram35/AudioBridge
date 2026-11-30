@@ -52,4 +52,9 @@ export default class WebSocketService {
             this.socket = null;
         }
     }
+    sendMessage(data: object): void {
+        if (!this.isConnected()) return;
+
+        this.socket!.send(JSON.stringify(data));
+    }
 }

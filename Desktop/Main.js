@@ -47,7 +47,11 @@ app.whenReady().then(() => {
 
     const musicModel = new MusicModel(databaseService.getDatabase());
 
-    webSocketService = new WebSocketService(PORT, musicModel);
+    webSocketService = new WebSocketService(
+        PORT,
+        musicModel,
+        app.getPath('userData')
+    );
 
     httpMusicService = new HttpMusicService(
         musicModel,
@@ -64,11 +68,16 @@ app.whenReady().then(() => {
         ipcMain,
         dialog,
         () => mainWindow,
-        musicModel
+        musicModel,
+        () => webSocketService.notifyPlaylistsChange()
     );
 
     connectionController.registerHandlers();
     musicController.registerHandlers();
+
+    ipcMain.handle('update-queue-state', (event, queue, currentSongIndex) => {
+        webSocketService.updateQueueState(queue, currentSongIndex);
+    });
 
     webSocketService.setOnStatusChange(() => {
         connectionController.updateStatus();
@@ -76,6 +85,12 @@ app.whenReady().then(() => {
 
     webSocketService.setOnPlaybackCommand(command => {
         connectionController.sendPlaybackCommand(command);
+    });
+
+    webSocketService.setOnPlaylistsChange(playlists => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('playlists-updated', playlists);
+        }
     });
 
     createWindow();

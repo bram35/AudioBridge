@@ -11,6 +11,8 @@ class DatabaseService {
     initialize() {
         this.database = new Database(this.databasePath);
 
+        this.database.pragma('foreign_keys = ON');
+
         this.database.exec(`
             CREATE TABLE IF NOT EXISTS songs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,9 +24,41 @@ class DatabaseService {
                 format TEXT,
                 cover_path TEXT,
                 added_at TEXT DEFAULT CURRENT_TIMESTAMP
-            )
+            );
+
+            CREATE TABLE IF NOT EXISTS playlists (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS playlist_songs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                playlist_id INTEGER NOT NULL,
+                song_id INTEGER NOT NULL,
+                position INTEGER NOT NULL DEFAULT 0,
+
+                FOREIGN KEY (playlist_id)
+                    REFERENCES playlists(id)
+                    ON DELETE CASCADE,
+
+                FOREIGN KEY (song_id)
+                    REFERENCES songs(id)
+                    ON DELETE CASCADE,
+
+                UNIQUE (playlist_id, song_id)
+            );
+            
         `);
 
+        const playlistColumns = this.database.pragma('table_info(playlists)');
+
+        if (!playlistColumns.some(column => column.name === 'cover_path')) {
+            this.database.exec(`
+        ALTER TABLE playlists
+        ADD COLUMN cover_path TEXT
+    `);
+        }
         const columns = this.database
             .prepare('PRAGMA table_info(songs)')
             .all();
