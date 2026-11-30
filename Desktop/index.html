@@ -1,9 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
     <title>TextBridge</title>
+
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -34,6 +34,11 @@
             cursor: pointer;
         }
 
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         .info {
             background: #252525;
             padding: 15px;
@@ -48,28 +53,91 @@
         #result {
             color: #75d695;
         }
+
+        #music-result {
+            color: #aaa;
+        }
+
+        #music-list {
+            margin-top: 15px;
+        }
+
+        .song {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            background: #252525;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+        }
+
+        .song-information {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 0;
+        }
+
+        .song-information span {
+            color: #aaa;
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        .song-duration {
+            color: #aaa;
+            white-space: nowrap;
+        }
+
+        .section {
+            margin-top: 30px;
+        }
     </style>
 </head>
+
 <body>
     <h1>TextBridge</h1>
 
     <div class="info">
         <h3>Verbinding</h3>
+
         <p id="status">Verbinden...</p>
+
         <div id="addresses"></div>
+
         <p>Poort: 3001</p>
     </div>
 
-    <h3>Bericht versturen</h3>
+    <div class="section">
+        <h3>Bericht versturen</h3>
 
-    <textarea id="message"
-        placeholder="Typ hier je bericht..."></textarea>
+        <textarea
+            id="message"
+            placeholder="Typ hier je bericht..."
+        ></textarea>
 
-    <br>
+        <br>
 
-    <button id="send">Versturen</button>
+        <button id="send">Versturen</button>
 
-    <p id="result"></p>
+        <p id="result"></p>
+    </div>
+
+    <div class="section">
+        <h3>Muziekbibliotheek</h3>
+
+        <button id="import-music">Muziekmap importeren</button>
+
+        <button id="refresh-music">Vernieuwen</button>
+
+        <p id="music-result"></p>
+
+        <div id="music-list">
+            Nog geen muziek geïmporteerd.
+        </div>
+    </div>
 
     <script src="renderer.js"></script>
 </body>

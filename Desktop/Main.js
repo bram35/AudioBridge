@@ -1,14 +1,21 @@
-
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const { WebSocketServer, WebSocket } = require('ws');
 const os = require('os');
 const path = require('path');
+const fs = require('fs/promises');
+const Database = require('better-sqlite3');
 
 let mainWindow;
 let server;
+let database;
 let clients = new Set();
 
 const PORT = 3001;
+
+const AUDIO_EXTENSIONS = new Set([
+    '.mp3', '.flac', '.wav', '.m4a',
+    '.aac', '.ogg', '.opus', '.wma', '.aiff'
+]);
 
 function getLocalAddresses() {
     const interfaces = os.networkInterfaces();
@@ -25,6 +32,26 @@ function getLocalAddresses() {
     return addresses;
 }
 
+function initializeDatabase() {
+    const databasePath = path.join(app.getPath('userData'), 'music.db');
+
+    database = new Database(databasePath);
+
+    database.exec(`
+        CREATE TABLE IF NOT EXISTS songs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            file_path TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            artist TEXT,
+            album TEXT,
+            duration REAL,
+            format TEXT,
+            added_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+
+    console.log('Muziekdatabase geopend:', databasePath);
+}
 
 function startWebSocketServer() {
     server = new WebSocketServer({
@@ -68,6 +95,104 @@ function updateStatus() {
     });
 }
 
+async function findAudioFiles(folderPath) {
+    const audioFiles = [];
+    const folders = [folderPath];
+
+    while (folders.length > 0) {
+        const currentFolder = folders.pop();
+
+        let entries;
+
+        try {
+            entries = await fs.readdir(currentFolder, {
+                withFileTypes: true
+            });
+        } catch (error) {
+            console.warn('Map kan niet worden gelezen:', currentFolder);
+            continue;
+        }
+
+        for (const entry of entries) {
+            const fullPath = path.join(currentFolder, entry.name);
+
+            if (entry.isDirectory()) {
+                folders.push(fullPath);
+                continue;
+            }
+
+            if (
+                entry.isFile() &&
+                AUDIO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
+            ) {
+                audioFiles.push(fullPath);
+            }
+        }
+    }
+
+    return audioFiles;
+}
+
+async function scanMusicFolder(folderPath) {
+    const { parseFile } = await import('music-metadata');
+
+    const audioFiles = await findAudioFiles(folderPath);
+
+    const insertSong = database.prepare(`
+        INSERT INTO songs (
+            file_path,
+            title,
+            artist,
+            album,
+            duration,
+            format
+        )
+        VALUES (
+            @file_path,
+            @title,
+            @artist,
+            @album,
+            @duration,
+            @format
+        )
+        ON CONFLICT(file_path) DO UPDATE SET
+            title = excluded.title,
+            artist = excluded.artist,
+            album = excluded.album,
+            duration = excluded.duration,
+            format = excluded.format
+    `);
+
+    let imported = 0;
+    let failed = 0;
+
+    for (const filePath of audioFiles) {
+        try {
+            const metadata = await parseFile(filePath);
+
+            insertSong.run({
+                file_path: filePath,
+                title: metadata.common.title || path.basename(filePath, path.extname(filePath)),
+                artist: metadata.common.artist || 'Onbekende artiest',
+                album: metadata.common.album || 'Onbekend album',
+                duration: metadata.format.duration || 0,
+                format: path.extname(filePath).replace('.', '').toUpperCase()
+            });
+
+            imported++;
+        } catch (error) {
+            console.warn('Metadata uitlezen mislukt:', filePath, error.message);
+            failed++;
+        }
+    }
+
+    return {
+        found: audioFiles.length,
+        imported,
+        failed
+    };
+}
+
 ipcMain.handle('get-info', () => {
     return {
         addresses: getLocalAddresses(),
@@ -99,12 +224,47 @@ ipcMain.handle('send-text', (event, text) => {
     return sent;
 });
 
+ipcMain.handle('get-songs', () => {
+    return database.prepare(`
+        SELECT *
+        FROM songs
+        ORDER BY artist COLLATE NOCASE, title COLLATE NOCASE
+    `).all();
+});
+
+ipcMain.handle('scan-music-folder', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: 'Selecteer je muziekmap',
+        properties: ['openDirectory']
+    });
+
+    if (result.canceled || result.filePaths.length === 0) {
+        return { canceled: true };
+    }
+
+    try {
+        const scanResult = await scanMusicFolder(result.filePaths[0]);
+
+        return {
+            canceled: false,
+            ...scanResult
+        };
+    } catch (error) {
+        console.error('Muziek importeren mislukt:', error);
+
+        return {
+            canceled: false,
+            error: error.message
+        };
+    }
+});
+
 function createWindow() {
     mainWindow = new BrowserWindow({
-        width: 600,
-        height: 500,
-        minWidth: 450,
-        minHeight: 400,
+        width: 850,
+        height: 750,
+        minWidth: 550,
+        minHeight: 500,
         title: 'TextBridge',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -113,11 +273,12 @@ function createWindow() {
         }
     });
 
-    mainWindow.loadFile('index.html');
+    mainWindow.loadFile(path.join(__dirname, 'index.html'));
     mainWindow.webContents.on('did-finish-load', updateStatus);
 }
 
 app.whenReady().then(() => {
+    initializeDatabase();
     startWebSocketServer();
     createWindow();
 });
@@ -131,5 +292,9 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
     if (server) {
         server.close();
+    }
+
+    if (database) {
+        database.close();
     }
 });
