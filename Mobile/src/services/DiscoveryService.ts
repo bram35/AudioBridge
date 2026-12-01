@@ -1,4 +1,3 @@
-
 import Zeroconf, {
     type Service,
     type ZeroconfError
@@ -10,14 +9,16 @@ export interface DiscoveredPC {
     ip: string;
     wsPort: number;
     httpPort: number;
+    serviceName?: string;
 }
 
 export default class DiscoveryService {
     private zeroconf: Zeroconf | null = null;
-    private foundPCs = new Set<string>();
+    private foundPCs = new Map<string, DiscoveredPC>();
 
     start(
         onFound: (pc: DiscoveredPC) => void,
+        onRemoved?: (serviceName: string) => void,
         onError?: (error: Error) => void
     ): void {
         if (this.zeroconf) {
@@ -59,17 +60,13 @@ export default class DiscoveryService {
                 name: String(txt.name || service.name || 'TextBridge'),
                 ip,
                 wsPort: Number(txt.wsPort || service.port || 3001),
-                httpPort: Number(txt.httpPort || 3002)
+                httpPort: Number(txt.httpPort || 3002),
+                serviceName: service.name
             };
 
             const key = `${pc.id || pc.name}:${pc.ip}`;
 
-            if (this.foundPCs.has(key)) {
-                console.log('TEXTBRIDGE: Pc was al gevonden:', pc.name);
-                return;
-            }
-
-            this.foundPCs.add(key);
+            this.foundPCs.set(key, pc);
 
             console.log('TEXTBRIDGE: Pc gevonden:', pc);
 
@@ -78,6 +75,8 @@ export default class DiscoveryService {
 
         zeroconf.on('remove', (name: string) => {
             console.log('TEXTBRIDGE: Service verwijderd:', name);
+
+            onRemoved?.(name);
         });
 
         zeroconf.on('update', () => {
@@ -105,10 +104,15 @@ export default class DiscoveryService {
             });
         } catch (error) {
             console.error('TEXTBRIDGE: Scan starten mislukt:', error);
+
             onError?.(
                 error instanceof Error ? error : new Error(String(error))
             );
         }
+    }
+
+    getDiscoveredPCs(): DiscoveredPC[] {
+        return Array.from(this.foundPCs.values());
     }
 
     stop(): void {

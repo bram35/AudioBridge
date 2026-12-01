@@ -51,36 +51,57 @@ export interface ConnectionCallbacks {
 export default class ConnectionController {
     private requestId = 0;
     private discovery = new DiscoveryService();
-    private discoveredPC: DiscoveredPC | null = null;
+
+    private discoveredPCs: DiscoveredPC[] = [];
+    private selectedPC: DiscoveredPC | null = null;
+
+    private connectionAttempt = 0;
+    private callbacks: ConnectionCallbacks | null = null;
 
     constructor(private webSocket: WebSocketService) {}
 
     startDiscovery(
         callbacks: ConnectionCallbacks,
-        onPCFound: (pc: DiscoveredPC) => void,
+        onPCsChange: (pcs: DiscoveredPC[]) => void,
         onError?: (error: Error) => void
     ): void {
         console.log('TEXTBRIDGE: startDiscovery aangeroepen.');
+
+        this.callbacks = callbacks;
 
         this.discovery.start(
             pc => {
                 console.log('TEXTBRIDGE: Controller ontvangt pc:', pc);
 
-                if (
-                    this.discoveredPC?.id === pc.id &&
-                    this.discoveredPC?.ip === pc.ip
-                ) {
-                    return;
+                const existingIndex = this.discoveredPCs.findIndex(
+                    existing => existing.id
+                        ? existing.id === pc.id
+                        : existing.name === pc.name && existing.ip === pc.ip
+                );
+
+                if (existingIndex >= 0) {
+                    this.discoveredPCs[existingIndex] = pc;
+                } else {
+                    this.discoveredPCs.push(pc);
                 }
 
-                this.discoveredPC = pc;
-                onPCFound(pc);
+                onPCsChange([...this.discoveredPCs]);
+            },
+            serviceName => {
+                this.discoveredPCs = this.discoveredPCs.filter(
+                    pc => pc.serviceName !== serviceName
+                );
 
-                const url = `ws://${pc.ip}:${pc.wsPort}`;
+                if (
+                    this.selectedPC?.serviceName === serviceName
+                ) {
+                    this.connectionAttempt++;
+                    this.webSocket.disconnect();
+                    this.selectedPC = null;
+                    this.callbacks?.onConnectionChange(false);
+                }
 
-                console.log('TEXTBRIDGE: WebSocket verbinden:', url);
-
-                this.connect(url, callbacks);
+                onPCsChange([...this.discoveredPCs]);
             },
             onError
         );
@@ -90,55 +111,102 @@ export default class ConnectionController {
         this.discovery.stop();
     }
 
-    getDiscoveredPC(): DiscoveredPC | null {
-        return this.discoveredPC;
+    getDiscoveredPCs(): DiscoveredPC[] {
+        return [...this.discoveredPCs];
     }
 
-    connect(url: string, callbacks: ConnectionCallbacks): void {
-        console.log('TEXTBRIDGE: WebSocket-verbinding starten:', url);
+    getSelectedPC(): DiscoveredPC | null {
+        return this.selectedPC;
+    }
+
+    connectToPC(
+        pc: DiscoveredPC,
+        callbacks?: ConnectionCallbacks
+    ): void {
+        const activeCallbacks = callbacks ?? this.callbacks;
+
+        if (!activeCallbacks) {
+            console.error('TEXTBRIDGE: Geen verbindingscallbacks beschikbaar.');
+            return;
+        }
+
+        this.callbacks = activeCallbacks;
+        this.selectedPC = pc;
+
+        this.connectionAttempt++;
+        const attempt = this.connectionAttempt;
+
+        this.webSocket.disconnect();
+        activeCallbacks.onConnectionChange(false);
+
+        const url = `ws://${pc.ip}:${pc.wsPort}`;
+
+        console.log('TEXTBRIDGE: Verbinden met geselecteerde pc:', url);
 
         this.webSocket.connect(
             url,
             () => {
+                if (attempt !== this.connectionAttempt) return;
+
                 console.log('TEXTBRIDGE: WebSocket verbonden.');
-                callbacks.onConnectionChange(true);
+                activeCallbacks.onConnectionChange(true);
             },
             () => {
+                if (attempt !== this.connectionAttempt) return;
+
                 console.log('TEXTBRIDGE: WebSocket verbinding verbroken.');
-                callbacks.onConnectionChange(false);
+                activeCallbacks.onConnectionChange(false);
             },
             data => {
-                switch (data.type) {
-                    case 'library':
-                        callbacks.onLibrary(data.songs || []);
-                        break;
+                if (attempt !== this.connectionAttempt) return;
 
-                    case 'albums':
-                        callbacks.onAlbums(data.albums || []);
-                        break;
-
-                    case 'playlists':
-                        callbacks.onPlaylists(data.playlists || []);
-                        break;
-
-                    case 'playlist-action-result':
-                        callbacks.onPlaylistActionResult(data);
-                        break;
-
-                    case 'playback-command':
-                        callbacks.onPlaybackCommand(data);
-                        break;
-
-                    case 'playback-state':
-                        callbacks.onPlaybackState(data.state);
-                        break;
-
-                    case 'queue-state':
-                        callbacks.onQueueState(data.state);
-                        break;
-                }
+                this.handleMessage(data, activeCallbacks);
             }
         );
+    }
+
+    reconnectSelectedPC(): boolean {
+        if (!this.selectedPC || !this.callbacks) {
+            return false;
+        }
+
+        this.connectToPC(this.selectedPC);
+        return true;
+    }
+
+    private handleMessage(
+        data: any,
+        callbacks: ConnectionCallbacks
+    ): void {
+        switch (data.type) {
+            case 'library':
+                callbacks.onLibrary(data.songs || []);
+                break;
+
+            case 'albums':
+                callbacks.onAlbums(data.albums || []);
+                break;
+
+            case 'playlists':
+                callbacks.onPlaylists(data.playlists || []);
+                break;
+
+            case 'playlist-action-result':
+                callbacks.onPlaylistActionResult(data);
+                break;
+
+            case 'playback-command':
+                callbacks.onPlaybackCommand(data);
+                break;
+
+            case 'playback-state':
+                callbacks.onPlaybackState(data.state);
+                break;
+
+            case 'queue-state':
+                callbacks.onQueueState(data.state);
+                break;
+        }
     }
 
     sendCommand(
@@ -151,6 +219,10 @@ export default class ConnectionController {
             songId,
             currentTime
         });
+    }
+
+    isConnected(): boolean {
+        return this.webSocket.isConnected();
     }
 
     sendPlaylistAction(
@@ -176,8 +248,12 @@ export default class ConnectionController {
     }
 
     disconnect(): void {
+        this.connectionAttempt++;
         this.webSocket.disconnect();
         this.discovery.stop();
-        this.discoveredPC = null;
+
+        this.discoveredPCs = [];
+        this.selectedPC = null;
+        this.callbacks = null;
     }
 }
