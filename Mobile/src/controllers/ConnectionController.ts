@@ -1,5 +1,9 @@
 
 import WebSocketService from '../services/WebSocketService';
+import DiscoveryService, {
+    type DiscoveredPC
+} from '../services/DiscoveryService';
+
 import type { RemoteSong } from '../models/Song';
 
 export interface QueueState {
@@ -46,14 +50,63 @@ export interface ConnectionCallbacks {
 
 export default class ConnectionController {
     private requestId = 0;
+    private discovery = new DiscoveryService();
+    private discoveredPC: DiscoveredPC | null = null;
 
     constructor(private webSocket: WebSocketService) {}
 
+    startDiscovery(
+        callbacks: ConnectionCallbacks,
+        onPCFound: (pc: DiscoveredPC) => void,
+        onError?: (error: Error) => void
+    ): void {
+        console.log('TEXTBRIDGE: startDiscovery aangeroepen.');
+
+        this.discovery.start(
+            pc => {
+                console.log('TEXTBRIDGE: Controller ontvangt pc:', pc);
+
+                if (
+                    this.discoveredPC?.id === pc.id &&
+                    this.discoveredPC?.ip === pc.ip
+                ) {
+                    return;
+                }
+
+                this.discoveredPC = pc;
+                onPCFound(pc);
+
+                const url = `ws://${pc.ip}:${pc.wsPort}`;
+
+                console.log('TEXTBRIDGE: WebSocket verbinden:', url);
+
+                this.connect(url, callbacks);
+            },
+            onError
+        );
+    }
+
+    stopDiscovery(): void {
+        this.discovery.stop();
+    }
+
+    getDiscoveredPC(): DiscoveredPC | null {
+        return this.discoveredPC;
+    }
+
     connect(url: string, callbacks: ConnectionCallbacks): void {
+        console.log('TEXTBRIDGE: WebSocket-verbinding starten:', url);
+
         this.webSocket.connect(
             url,
-            () => callbacks.onConnectionChange(true),
-            () => callbacks.onConnectionChange(false),
+            () => {
+                console.log('TEXTBRIDGE: WebSocket verbonden.');
+                callbacks.onConnectionChange(true);
+            },
+            () => {
+                console.log('TEXTBRIDGE: WebSocket verbinding verbroken.');
+                callbacks.onConnectionChange(false);
+            },
             data => {
                 switch (data.type) {
                     case 'library':
@@ -88,7 +141,11 @@ export default class ConnectionController {
         );
     }
 
-    sendCommand(command: string, songId?: number, currentTime?: number): void {
+    sendCommand(
+        command: string,
+        songId?: number,
+        currentTime?: number
+    ): void {
         this.webSocket.sendCommand({
             command,
             songId,
@@ -120,5 +177,7 @@ export default class ConnectionController {
 
     disconnect(): void {
         this.webSocket.disconnect();
+        this.discovery.stop();
+        this.discoveredPC = null;
     }
 }

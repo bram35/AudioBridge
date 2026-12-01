@@ -1,3 +1,4 @@
+
 import DownloadService from '../services/DownloadService';
 import MusicController from './MusicController';
 import { Song } from '../models/Song';
@@ -8,6 +9,10 @@ export default class SyncController {
         private music: MusicController,
         private musicBaseUrl: string
     ) {}
+
+    setMusicBaseUrl(url: string): void {
+        this.musicBaseUrl = url;
+    }
 
     async synchronize(
         songs: Song[],

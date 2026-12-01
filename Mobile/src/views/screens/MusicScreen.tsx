@@ -29,6 +29,8 @@ import WebSocketService from '../../services/WebSocketService';
 import AudioService from '../../services/AudioService';
 import DownloadService from '../../services/DownloadService';
 
+import type { DiscoveredPC } from '../../services/DiscoveryService';
+
 import MusicModel from '../../models/MusicModel';
 import AlbumModel from '../../models/AlbumModel';
 import PlaylistModel from '../../models/PlaylistModel';
@@ -51,12 +53,6 @@ import PlaylistList from '../components/PlaylistList';
 import PlaylistSongs from '../components/PlaylistSongs';
 
 import styles from '../../styles/styles';
-
-const PC_IP = '192.168.81.219';
-const WS_PORT = 3001;
-const HTTP_PORT = 3002;
-const WS_URL = `ws://${PC_IP}:${WS_PORT}`;
-const HTTP_BASE_URL = `http://${PC_IP}:${HTTP_PORT}`;
 
 type ScreenView =
     | 'music'
@@ -92,6 +88,9 @@ function MusicScreenContent() {
     const [downloadedIds, setDownloadedIds] = useState<number[]>([]);
 
     const [activeView, setActiveView] = useState<ScreenView>('music');
+
+    const [discoveredPC, setDiscoveredPC] = useState<DiscoveredPC | null>(null);
+    const [discoveryMessage, setDiscoveryMessage] = useState('Zoeken naar pc...');
 
     const [albums, setAlbums] = useState<Album[]>([]);
     const [selectedAlbum, setSelectedAlbum] = useState<Album | null>(null);
@@ -253,14 +252,14 @@ function MusicScreenContent() {
                         connectionController.sendCommand(command, songId, currentTime),
                     () => connectedRef.current,
                     () => statusRef.current.currentTime,
-                    HTTP_BASE_URL,
+                    '',
                     () => queueRef.current
                 );
 
                 const syncController = new SyncController(
                     new DownloadService(),
                     musicController,
-                    HTTP_BASE_URL
+                    ''
                 );
 
                 const albumController = new AlbumController(
@@ -327,71 +326,97 @@ function MusicScreenContent() {
 
                 albumController.loadAlbums();
 
-                connectionController.connect(WS_URL, {
-                    onConnectionChange: value => {
-                        connectedRef.current = value;
-                        setConnected(value);
-                    },
+                connectionController.startDiscovery(
+                    {
+                        onConnectionChange: value => {
+                            connectedRef.current = value;
 
-                    onLibrary: async (remoteSongs: RemoteSong[]) => {
-                        try {
-                            const merged = await musicController.receiveLibrary(
-                                remoteSongs,
-                                songsRef.current
-                            );
+                            if (active) {
+                                setConnected(value);
+                                setDiscoveryMessage(
+                                    value ? 'Verbonden met pc' : 'Verbinding verbroken'
+                                );
+                            }
+                        },
 
-                            if (!active) return;
+                        onLibrary: async (remoteSongs: RemoteSong[]) => {
+                            try {
+                                const merged = await musicController.receiveLibrary(
+                                    remoteSongs,
+                                    songsRef.current
+                                );
 
-                            updateSongs(merged);
+                                if (!active) return;
 
+                                updateSongs(merged);
+
+                                updateQueue(
+                                    remoteQueueRef.current,
+                                    currentSongIndexRef.current
+                                );
+
+                                setDownloadedIds(
+                                    merged
+                                        .filter(song => song.localPath)
+                                        .map(song => song.id)
+                                );
+                            } catch (error) {
+                                console.error('Bibliotheekfout:', error);
+                            }
+                        },
+
+                        onAlbums: () => {
+                            if (active) {
+                                albumController.loadAlbums();
+                            }
+                        },
+
+                        onPlaylists: receivedPlaylists => {
+                            if (active) {
+                                playlistController.loadPlaylists(receivedPlaylists);
+                            }
+                        },
+
+                        onPlaylistActionResult: result => {
+                            if (active) {
+                                playlistController.handleActionResult(result);
+                            }
+                        },
+
+                        onPlaybackCommand: data => {
+                            playbackController.handleRemoteCommand(data);
+                        },
+
+                        onPlaybackState: remoteState => {
+                            playbackController.handleRemoteState(remoteState);
+                        },
+
+                        onQueueState: state => {
                             updateQueue(
-                                remoteQueueRef.current,
-                                currentSongIndexRef.current
+                                state.queue || [],
+                                state.currentSongIndex ?? -1
                             );
-
-                            setDownloadedIds(
-                                merged
-                                    .filter(song => song.localPath)
-                                    .map(song => song.id)
-                            );
-                        } catch (error) {
-                            console.error('Bibliotheekfout:', error);
                         }
                     },
+                    pc => {
+                        if (!active) return;
 
-                    onAlbums: () => {
+                        const httpBaseUrl = `http://${pc.ip}:${pc.httpPort}`;
+
+                        setDiscoveredPC(pc);
+                        setDiscoveryMessage(`Gevonden: ${pc.name}`);
+
+                        playbackController.setPcBaseUrl(httpBaseUrl);
+                        syncController.setMusicBaseUrl(httpBaseUrl);
+                    },
+                    error => {
+                        console.error('Netwerkdetectie mislukt:', error);
+
                         if (active) {
-                            albumController.loadAlbums();
+                            setDiscoveryMessage('Netwerkdetectie mislukt');
                         }
-                    },
-
-                    onPlaylists: receivedPlaylists => {
-                        if (active) {
-                            playlistController.loadPlaylists(receivedPlaylists);
-                        }
-                    },
-
-                    onPlaylistActionResult: result => {
-                        if (active) {
-                            playlistController.handleActionResult(result);
-                        }
-                    },
-
-                    onPlaybackCommand: data => {
-                        playbackController.handleRemoteCommand(data);
-                    },
-
-                    onPlaybackState: remoteState => {
-                        playbackController.handleRemoteState(remoteState);
-                    },
-
-                    onQueueState: state => {
-                        updateQueue(
-                            state.queue || [],
-                            state.currentSongIndex ?? -1
-                        );
                     }
-                });
+                );
             } catch (error) {
                 console.error('Initialisatiefout:', error);
 
@@ -406,6 +431,7 @@ function MusicScreenContent() {
 
         return () => {
             active = false;
+            connectionControllerRef.current?.stopDiscovery();
             connectionControllerRef.current?.disconnect();
             void database.close();
         };
@@ -639,7 +665,7 @@ function MusicScreenContent() {
                             ]}
                         />
                         <Text style={styles.connection}>
-                            {connected ? 'Verbonden' : 'Offline'}
+                            {connected ? 'Verbonden' : discoveryMessage}
                         </Text>
                     </View>
 

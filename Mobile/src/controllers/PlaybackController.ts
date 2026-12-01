@@ -1,3 +1,4 @@
+
 import AudioService from '../services/AudioService';
 import { Song } from '../models/Song';
 
@@ -16,6 +17,10 @@ export default class PlaybackController {
         getQueue?: () => Song[]
     ) {
         this.getQueue = getQueue ?? getSongs;
+    }
+
+    setPcBaseUrl(url: string): void {
+        this.pcBaseUrl = url;
     }
 
     playSong(song: Song, synchronize = true): boolean {
