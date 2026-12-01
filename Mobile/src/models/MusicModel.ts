@@ -1,6 +1,7 @@
+
 import * as FileSystem from 'expo-file-system/legacy';
 import DatabaseService from '../services/DatabaseService';
-import { DatabaseSong, RemoteSong, Song } from './Song';
+import type { DatabaseSong, RemoteSong, Song } from './Song';
 
 export default class MusicModel {
     constructor(private database: DatabaseService) {}
@@ -27,8 +28,14 @@ export default class MusicModel {
         return songs;
     }
 
-    async mergeRemoteSongs(remoteSongs: RemoteSong[], currentSongs: Song[]): Promise<Song[]> {
-        const existingSongs = new Map(currentSongs.map(song => [song.id, song]));
+    async mergeRemoteSongs(
+        remoteSongs: RemoteSong[],
+        currentSongs: Song[]
+    ): Promise<Song[]> {
+        const existingSongs = new Map(
+            currentSongs.map(song => [song.id, song])
+        );
+
         const merged: Song[] = [];
 
         for (const remote of remoteSongs) {
@@ -67,7 +74,22 @@ export default class MusicModel {
         await this.database.saveSong(song);
     }
 
-    private fromDatabase(saved: DatabaseSong, localPath: string | null): Song {
+    async updateSong(updatedSong: Song): Promise<Song[]> {
+        const songs = await this.getLocalSongs();
+
+        const updatedSongs = songs.map(song =>
+            song.id === updatedSong.id ? updatedSong : song
+        );
+
+        await this.database.saveSong(updatedSong);
+
+        return updatedSongs;
+    }
+
+    private fromDatabase(
+        saved: DatabaseSong,
+        localPath: string | null
+    ): Song {
         return {
             id: saved.id,
             title: saved.title,

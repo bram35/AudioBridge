@@ -1,6 +1,7 @@
 
 import AudioService from '../services/AudioService';
-import { Song } from '../models/Song';
+import type { Song } from '../models/Song';
+import * as FileSystem from 'expo-file-system/legacy';
 
 export default class PlaybackController {
     private getQueue: () => Song[];
@@ -23,14 +24,28 @@ export default class PlaybackController {
         this.pcBaseUrl = url;
     }
 
-    playSong(song: Song, synchronize = true): boolean {
-        const source = song.localPath || `${this.pcBaseUrl}/music/${song.id}`;
+    async playSong(song: Song, synchronize = true): Promise<boolean> {
+        let localPath = song.localPath;
 
-        if (!song.localPath && !this.getConnected()) {
+        if (localPath) {
+            const file = await FileSystem.getInfoAsync(localPath);
+
+            if (!file.exists) {
+                localPath = null;
+            }
+        }
+
+        if (!localPath && !this.getConnected()) {
             return false;
         }
 
-        this.setCurrentSong(song);
+        const source = localPath || `${this.pcBaseUrl}/music/${song.id}`;
+
+        this.setCurrentSong({
+            ...song,
+            localPath
+        });
+
         this.audio.play(source);
 
         if (synchronize) {
@@ -47,7 +62,7 @@ export default class PlaybackController {
             const first = this.getQueue()[0] || this.getSongs()[0];
 
             if (first) {
-                this.playSong(first);
+                void this.playSong(first);
             }
 
             return;
@@ -71,20 +86,22 @@ export default class PlaybackController {
     }
 
     handleRemoteCommand(data: any): void {
-        const songs = this.getSongs();
+        const songs = this.getQueue().length > 0
+            ? this.getQueue()
+            : this.getSongs();
 
         if (data.command === 'select') {
             const song = songs.find(item => item.id === data.songId);
 
             if (song) {
-                this.playSong(song, false);
+                void this.playSong(song, false);
             }
         } else if (data.command === 'play') {
             if (data.songId && data.songId !== this.getCurrentSong()?.id) {
                 const song = songs.find(item => item.id === data.songId);
 
                 if (song) {
-                    this.playSong(song, false);
+                    void this.playSong(song, false);
                 }
             } else {
                 this.audio.resume();
@@ -102,10 +119,14 @@ export default class PlaybackController {
 
     handleRemoteState(state: any): void {
         if (state.songId !== null) {
-            const song = this.getSongs().find(item => item.id === state.songId);
+            const songs = this.getQueue().length > 0
+                ? this.getQueue()
+                : this.getSongs();
+
+            const song = songs.find(item => item.id === state.songId);
 
             if (song && song.id !== this.getCurrentSong()?.id) {
-                this.playSong(song, false);
+                void this.playSong(song, false);
             }
         }
 
@@ -125,9 +146,7 @@ export default class PlaybackController {
         const queue = this.getQueue();
         const songs = queue.length > 0 ? queue : this.getSongs();
 
-        if (songs.length === 0) {
-            return;
-        }
+        if (songs.length === 0) return;
 
         const currentIndex = songs.findIndex(
             song => song.id === this.getCurrentSong()?.id
@@ -136,6 +155,6 @@ export default class PlaybackController {
         const nextIndex =
             (currentIndex + direction + songs.length) % songs.length;
 
-        this.playSong(songs[nextIndex], synchronize);
+        void this.playSong(songs[nextIndex], synchronize);
     }
 }

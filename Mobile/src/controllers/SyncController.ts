@@ -1,7 +1,7 @@
 
 import DownloadService from '../services/DownloadService';
 import MusicController from './MusicController';
-import { Song } from '../models/Song';
+import type { Song } from '../models/Song';
 
 export default class SyncController {
     constructor(
@@ -24,6 +24,10 @@ export default class SyncController {
             throw new Error('De verbinding met de pc is verbroken.');
         }
 
+        if (!this.musicBaseUrl) {
+            throw new Error('Het adres van de pc is niet ingesteld.');
+        }
+
         await this.downloads.ensureMusicDirectory();
 
         let completed = 0;
@@ -34,7 +38,10 @@ export default class SyncController {
             }
 
             completed++;
-            onProgress(`Downloaden ${completed} van ${songs.length}: ${song.title}`);
+
+            onProgress(
+                `Downloaden ${completed} van ${songs.length}: ${song.title}`
+            );
 
             const localPath = await this.downloads.downloadSong(
                 song,
@@ -46,9 +53,16 @@ export default class SyncController {
                 }
             );
 
-            const updatedSong = { ...song, localPath };
+            const updatedSong: Song = {
+                ...song,
+                localPath
+            };
+
             await this.music.saveSong(updatedSong);
+
             onSongDownloaded(updatedSong);
         }
+
+        onProgress('Synchronisatie voltooid.');
     }
 }

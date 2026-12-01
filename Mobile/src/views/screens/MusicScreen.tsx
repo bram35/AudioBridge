@@ -60,7 +60,8 @@ type ScreenView =
     | 'album-detail'
     | 'playlists'
     | 'playlist-detail'
-    | 'queue';
+    | 'queue'
+    | 'settings';
 
 export default function MusicScreen() {
     return (
@@ -89,7 +90,10 @@ function MusicScreenContent() {
 
     const [activeView, setActiveView] = useState<ScreenView>('music');
 
-    const [discoveredPC, setDiscoveredPC] = useState<DiscoveredPC | null>(null);
+    const [discoveredPCs, setDiscoveredPCs] = useState<DiscoveredPC[]>([]);
+    const [selectedPC, setSelectedPC] = useState<DiscoveredPC | null>(null);
+    const [pcDropdownOpen, setPcDropdownOpen] = useState(false);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const [discoveryMessage, setDiscoveryMessage] = useState('Zoeken naar pc...');
 
     const [albums, setAlbums] = useState<Album[]>([]);
@@ -113,6 +117,10 @@ function MusicScreenContent() {
     const currentSongRef = useRef<Song | null>(null);
     const connectedRef = useRef(false);
     const statusRef = useRef(status);
+    const databaseRef = useRef<DatabaseService | null>(null);
+    const selectedPCRef = useRef<DiscoveredPC | null>(null);
+    const savedPCIdRef = useRef<string | null>(null);
+    const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const musicControllerRef = useRef<MusicController | null>(null);
     const connectionControllerRef = useRef<ConnectionController | null>(null);
@@ -159,6 +167,53 @@ function MusicScreenContent() {
         queueRef.current = updatedQueue;
         setQueue(updatedQueue);
         setCurrentSongIndex(index);
+    };
+
+    const connectToPC = (pc: DiscoveredPC) => {
+        selectedPCRef.current = pc;
+        setSelectedPC(pc);
+        setPcDropdownOpen(false);
+
+        setPlaylists([]);
+        setSelectedPlaylist(null);
+        setSelectedPlaylistSongs([]);
+
+        void playlistControllerRef.current
+            ?.loadLocalPlaylists(pc.id)
+            .catch(error => {
+                console.error('Lokale playlists laden mislukt:', error);
+            });
+
+        const httpBaseUrl = `http://${pc.ip}:${pc.httpPort}`;
+        playbackControllerRef.current?.setPcBaseUrl(httpBaseUrl);
+        syncControllerRef.current?.setMusicBaseUrl(httpBaseUrl);
+        connectionControllerRef.current?.connectToPC(pc);
+
+        savedPCIdRef.current = pc.id;
+        void databaseRef.current?.setSetting('selected_pc_id', pc.id);
+        setDiscoveryMessage(`Verbinden met ${pc.name}...`);
+    };
+
+    const refreshConnection = () => {
+        setIsRefreshing(true);
+
+        if (refreshTimeoutRef.current) {
+            clearTimeout(refreshTimeoutRef.current);
+        }
+
+        const connectionController = connectionControllerRef.current;
+
+        if (selectedPCRef.current && connectionController) {
+            connectionController.reconnectSelectedPC();
+        } else if (discoveredPCs.length > 0) {
+            connectToPC(discoveredPCs[0]);
+        } else {
+            setDiscoveryMessage('Zoeken naar pc...');
+        }
+
+        refreshTimeoutRef.current = setTimeout(() => {
+            setIsRefreshing(false);
+        }, 12000);
     };
 
     const formatTime = (seconds: number) => {
@@ -222,6 +277,8 @@ function MusicScreenContent() {
         const initialize = async () => {
             try {
                 await database.initialize();
+                databaseRef.current = database;
+                savedPCIdRef.current = await database.getSetting('selected_pc_id');
 
                 const model = new MusicModel(database);
                 const musicController = new MusicController(model);
@@ -257,7 +314,7 @@ function MusicScreenContent() {
                 );
 
                 const syncController = new SyncController(
-                    new DownloadService(),
+                    new DownloadService(database),
                     musicController,
                     ''
                 );
@@ -315,7 +372,9 @@ function MusicScreenContent() {
                     },
                     message => {
                         Alert.alert('Playlist', message);
-                    }
+                    },
+                    database,
+                    () => selectedPCRef.current?.id ?? null
                 );
 
                 connectionControllerRef.current = connectionController;
@@ -334,8 +393,18 @@ function MusicScreenContent() {
                             if (active) {
                                 setConnected(value);
                                 setDiscoveryMessage(
-                                    value ? 'Verbonden met pc' : 'Verbinding verbroken'
+                                    value
+                                        ? `Verbonden met ${selectedPCRef.current?.name || 'pc'}`
+                                        : 'Verbinding verbroken'
                                 );
+
+                                if (value) {
+                                    setIsRefreshing(false);
+                                    if (refreshTimeoutRef.current) {
+                                        clearTimeout(refreshTimeoutRef.current);
+                                        refreshTimeoutRef.current = null;
+                                    }
+                                }
                             }
                         },
 
@@ -373,7 +442,11 @@ function MusicScreenContent() {
 
                         onPlaylists: receivedPlaylists => {
                             if (active) {
-                                playlistController.loadPlaylists(receivedPlaylists);
+                                void playlistController
+                                    .loadPlaylists(receivedPlaylists)
+                                    .catch(error => {
+                                        console.error('Playlists opslaan mislukt:', error);
+                                    });
                             }
                         },
 
@@ -398,16 +471,26 @@ function MusicScreenContent() {
                             );
                         }
                     },
-                    pc => {
+                    pcs => {
                         if (!active) return;
 
-                        const httpBaseUrl = `http://${pc.ip}:${pc.httpPort}`;
+                        setDiscoveredPCs(pcs);
 
-                        setDiscoveredPC(pc);
-                        setDiscoveryMessage(`Gevonden: ${pc.name}`);
+                        if (savedPCIdRef.current) {
+                            const savedPC = pcs.find(
+                                pc => pc.id === savedPCIdRef.current
+                            );
 
-                        playbackController.setPcBaseUrl(httpBaseUrl);
-                        syncController.setMusicBaseUrl(httpBaseUrl);
+                            if (savedPC && selectedPCRef.current?.id !== savedPC.id) {
+                                connectToPC(savedPC);
+                            } else if (!savedPC && !selectedPCRef.current) {
+                                setDiscoveryMessage('Opgeslagen pc zoeken...');
+                            }
+                        } else if (!selectedPCRef.current && pcs.length > 0) {
+                            connectToPC(pcs[0]);
+                        } else if (pcs.length === 0 && !connectedRef.current) {
+                            setDiscoveryMessage('Zoeken naar pc...');
+                        }
                     },
                     error => {
                         console.error('Netwerkdetectie mislukt:', error);
@@ -431,6 +514,9 @@ function MusicScreenContent() {
 
         return () => {
             active = false;
+            if (refreshTimeoutRef.current) {
+                clearTimeout(refreshTimeoutRef.current);
+            }
             connectionControllerRef.current?.stopDiscovery();
             connectionControllerRef.current?.disconnect();
             void database.close();
@@ -503,6 +589,32 @@ function MusicScreenContent() {
                     );
 
                     updateSongs(updated);
+
+                    setQueue(previous =>
+                        previous.map(song =>
+                            song.id === updatedSong.id ? updatedSong : song
+                        )
+                    );
+
+                    queueRef.current = queueRef.current.map(song =>
+                        song.id === updatedSong.id ? updatedSong : song
+                    );
+
+                    setSelectedPlaylistSongs(previous =>
+                        previous.map(song =>
+                            song.id === updatedSong.id ? updatedSong : song
+                        )
+                    );
+
+                    setSelectedAlbumSongs(previous =>
+                        previous.map(song =>
+                            song.id === updatedSong.id ? updatedSong : song
+                        )
+                    );
+
+                    if (currentSongRef.current?.id === updatedSong.id) {
+                        updateCurrentSong(updatedSong);
+                    }
 
                     setDownloadedIds(previous =>
                         previous.includes(updatedSong.id)
@@ -625,6 +737,11 @@ function MusicScreenContent() {
     };
 
     const goBack = () => {
+        if (activeView === 'settings') {
+            setActiveView('music');
+            return;
+        }
+
         if (activeView === 'album-detail') {
             setActiveView('albums');
             return;
@@ -671,15 +788,15 @@ function MusicScreenContent() {
 
                     <TouchableOpacity
                         style={styles.syncButton}
-                        onPress={() => setSyncVisible(true)}
+                        onPress={() => setActiveView('settings')}
                     >
-                        <Text style={styles.syncButtonText}>↻ Sync</Text>
+                        <Text style={styles.syncButtonText}>⚙ Instellingen</Text>
                     </TouchableOpacity>
                 </View>
             </View>
 
             <View style={styles.content}>
-                {(activeView === 'album-detail' || activeView === 'playlist-detail') && (
+                {(activeView === 'album-detail' || activeView === 'playlist-detail' || activeView === 'settings') && (
                     <TouchableOpacity onPress={goBack} style={styles.backButton}>
                         <Text style={styles.backButtonText}>‹ Terug</Text>
                     </TouchableOpacity>
@@ -703,6 +820,8 @@ function MusicScreenContent() {
                             connected={connected}
                             onSelect={playSong}
                             formatTime={formatTime}
+                            refreshing={isRefreshing}
+                            onRefresh={refreshConnection}
                         />
                     </View>
                 )}
@@ -870,6 +989,91 @@ function MusicScreenContent() {
                                 );
                             })}
                         </ScrollView>
+                    </View>
+                )}
+
+                {activeView === 'settings' && (
+                    <View style={styles.page}>
+                        <View style={styles.pageHeader}>
+                            <View>
+                                <Text style={styles.heading}>Instellingen</Text>
+                                <Text style={styles.pageSubtitle}>
+                                    Verbinding en synchronisatie
+                                </Text>
+                            </View>
+                        </View>
+
+                        <Text style={{ color: '#ffffff', fontSize: 16, marginBottom: 10 }}>
+                            Geselecteerde pc
+                        </Text>
+
+                        <TouchableOpacity
+                            onPress={() => setPcDropdownOpen(previous => !previous)}
+                            style={{
+                                backgroundColor: '#292929',
+                                borderRadius: 8,
+                                padding: 14,
+                                marginBottom: 8,
+                                flexDirection: 'row',
+                                justifyContent: 'space-between',
+                                alignItems: 'center'
+                            }}
+                        >
+                            <View>
+                                <Text style={{ color: '#ffffff', fontSize: 15 }}>
+                                    {selectedPC?.name || 'Geen pc geselecteerd'}
+                                </Text>
+                                <Text style={{ color: '#999999', fontSize: 12, marginTop: 4 }}>
+                                    {selectedPC?.ip || 'Selecteer een gevonden pc'}
+                                </Text>
+                            </View>
+                            <Text style={{ color: '#ffffff', fontSize: 18 }}>
+                                {pcDropdownOpen ? '⌃' : '⌄'}
+                            </Text>
+                        </TouchableOpacity>
+
+                        {pcDropdownOpen && (
+                            <View style={{
+                                backgroundColor: '#202020',
+                                borderRadius: 8,
+                                marginBottom: 16,
+                                overflow: 'hidden'
+                            }}>
+                                {discoveredPCs.length === 0 ? (
+                                    <Text style={{ color: '#999999', padding: 14 }}>
+                                        Geen pc's gevonden op dit netwerk.
+                                    </Text>
+                                ) : discoveredPCs.map(pc => (
+                                    <TouchableOpacity
+                                        key={`${pc.id || pc.name}-${pc.ip}`}
+                                        onPress={() => connectToPC(pc)}
+                                        style={{
+                                            padding: 14,
+                                            borderBottomWidth: 1,
+                                            borderBottomColor: '#383838'
+                                        }}
+                                    >
+                                        <Text style={{ color: '#ffffff', fontSize: 15 }}>
+                                            {pc.name}{selectedPC?.id === pc.id ? '  ✓' : ''}
+                                        </Text>
+                                        <Text style={{ color: '#999999', fontSize: 12, marginTop: 4 }}>
+                                            {pc.ip}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        )}
+
+                        <Text style={{ color: connected ? '#70d18c' : '#ff7777', marginBottom: 18 }}>
+                            {connected ? 'Verbonden' : discoveryMessage}
+                        </Text>
+
+                        <TouchableOpacity
+                            style={styles.syncButton}
+                            onPress={() => setSyncVisible(true)}
+                        >
+                            <Text style={styles.syncButtonText}>↻ Sync muziek</Text>
+                        </TouchableOpacity>
                     </View>
                 )}
 
