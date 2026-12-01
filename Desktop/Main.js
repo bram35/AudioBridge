@@ -1,10 +1,13 @@
 
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
 
 const DatabaseService = require('./src/services/DatabaseService');
 const WebSocketService = require('./src/services/WebSocketService');
 const HttpMusicService = require('./src/services/HttpMusicService');
+const DiscoveryService = require('./src/services/DiscoveryService');
 
 const ConnectionController = require('./src/controllers/ConnectionController');
 const MusicController = require('./src/controllers/MusicController');
@@ -18,7 +21,37 @@ let mainWindow;
 let databaseService;
 let webSocketService;
 let httpMusicService;
+let discoveryService;
 let connectionController;
+
+function getInstallationId() {
+    const filePath = path.join(
+        app.getPath('userData'),
+        'installation.json'
+    );
+
+    try {
+        if (fs.existsSync(filePath)) {
+            const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+
+            if (typeof data.id === 'string' && data.id.length > 0) {
+                return data.id;
+            }
+        }
+    } catch (error) {
+        console.error('Installatie-ID lezen mislukt:', error);
+    }
+
+    const id = crypto.randomUUID();
+
+    fs.writeFileSync(
+        filePath,
+        JSON.stringify({ id }, null, 4),
+        'utf8'
+    );
+
+    return id;
+}
 
 function createWindow() {
     mainWindow = new BrowserWindow({
@@ -47,6 +80,10 @@ app.whenReady().then(() => {
 
     const musicModel = new MusicModel(databaseService.getDatabase());
 
+    const installationId = getInstallationId();
+
+    console.log('TextBridge installatie-ID:', installationId);
+
     webSocketService = new WebSocketService(
         PORT,
         musicModel,
@@ -55,6 +92,12 @@ app.whenReady().then(() => {
 
     httpMusicService = new HttpMusicService(
         musicModel,
+        HTTP_PORT
+    );
+
+    discoveryService = new DiscoveryService(
+        installationId,
+        PORT,
         HTTP_PORT
     );
 
@@ -97,6 +140,7 @@ app.whenReady().then(() => {
 
     webSocketService.start();
     httpMusicService.start();
+    discoveryService.start();
 });
 
 app.on('window-all-closed', () => {
@@ -106,6 +150,10 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+    if (discoveryService) {
+        discoveryService.close();
+    }
+
     if (webSocketService) {
         webSocketService.close();
     }

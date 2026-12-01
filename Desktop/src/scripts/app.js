@@ -59,7 +59,17 @@ window.bridge.onPlaybackCommand(command => {
     playbackController.handlePlaybackCommand(command);
 });
 
+window.bridge.onStatus(info => {
+    const statusElement = document.getElementById('status');
 
+    if (!statusElement) return;
+
+    const connected = info.clients > 0;
+
+    statusElement.textContent = connected
+        ? `Verbonden (${info.clients} ${info.clients === 1 ? 'apparaat' : 'apparaten'})`
+        : 'Niet verbonden';
+});
 async function initialize() {
     try {
         await libraryController.loadSongs();

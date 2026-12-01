@@ -1,3 +1,4 @@
+
 import * as SQLite from 'expo-sqlite';
 import { DatabaseSong, Song } from '../models/Song';
 
@@ -19,6 +20,11 @@ export default class DatabaseService {
                 cover_url TEXT,
                 local_path TEXT
             );
+
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY NOT NULL,
+                value TEXT
+            );
         `);
     }
 
@@ -28,6 +34,24 @@ export default class DatabaseService {
         }
 
         return this.database;
+    }
+
+    async getSetting(key: string): Promise<string | null> {
+        const result = await this.getDb().getFirstAsync<{ value: string }>(
+            'SELECT value FROM settings WHERE key = ?',
+            [key]
+        );
+
+        return result?.value ?? null;
+    }
+
+    async setSetting(key: string, value: string): Promise<void> {
+        await this.getDb().runAsync(
+            `INSERT INTO settings (key, value)
+             VALUES (?, ?)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+            [key, value]
+        );
     }
 
     async getSongs(): Promise<DatabaseSong[]> {
