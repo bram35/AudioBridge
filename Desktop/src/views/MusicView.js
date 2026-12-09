@@ -1,3 +1,4 @@
+
 import { formatDuration } from '../scripts/utils.js';
 
 export default class MusicView {
@@ -26,11 +27,11 @@ export default class MusicView {
         });
 
         if (albums.length === 0) {
-            homeAlbums.textContent = 'Nog geen albums geïmporteerd.';
+            homeAlbums.textContent = 'No albums imported yet.';
         }
 
         if (playlists.length === 0) {
-            homePlaylists.textContent = 'Je hebt nog geen playlists.';
+            homePlaylists.textContent = "You don't have any playlists yet.";
         }
     }
 
@@ -40,7 +41,7 @@ export default class MusicView {
         container.innerHTML = '';
 
         if (albums.length === 0) {
-            container.textContent = 'Nog geen albums gevonden.';
+            container.textContent = 'No albums found yet.';
             return;
         }
 
@@ -57,7 +58,7 @@ export default class MusicView {
         container.innerHTML = '';
 
         if (playlists.length === 0) {
-            container.textContent = 'Je hebt nog geen playlists aangemaakt.';
+            container.textContent = "You haven't created any playlists yet.";
             return;
         }
 
@@ -85,7 +86,7 @@ export default class MusicView {
         });
 
         document.getElementById('library-count').textContent =
-            `${filteredSongs.length} nummer(s)`;
+            `${filteredSongs.length} track(s)`;
 
         this.renderSongList(
             container,
@@ -156,7 +157,7 @@ export default class MusicView {
         title.textContent = playlist.name;
 
         const count = document.createElement('span');
-        count.textContent = `${playlist.songCount} nummer(s)`;
+        count.textContent = `${playlist.songCount} track(s)`;
 
         card.append(image, title, count);
 
@@ -177,7 +178,7 @@ export default class MusicView {
         container.innerHTML = '';
 
         if (songs.length === 0) {
-            container.textContent = 'Deze lijst bevat nog geen nummers.';
+            container.textContent = 'This list does not contain any tracks yet.';
             return;
         }
 
@@ -202,7 +203,7 @@ export default class MusicView {
             const addButton = document.createElement('button');
             addButton.className = 'song-action';
             addButton.textContent = '+';
-            addButton.title = 'Toevoegen aan playlist';
+            addButton.title = 'Add to playlist';
 
             addButton.addEventListener('click', event => {
                 event.stopPropagation();
@@ -212,7 +213,7 @@ export default class MusicView {
             const queueButton = document.createElement('button');
             queueButton.className = 'song-action';
             queueButton.textContent = '＋';
-            queueButton.title = 'Toevoegen aan queue';
+            queueButton.title = 'Add to queue';
 
             queueButton.addEventListener('click', event => {
                 event.stopPropagation();
@@ -225,7 +226,7 @@ export default class MusicView {
                 const removeButton = document.createElement('button');
                 removeButton.className = 'song-action danger';
                 removeButton.textContent = '×';
-                removeButton.title = 'Verwijderen uit playlist';
+                removeButton.title = 'Remove from playlist';
 
                 removeButton.addEventListener('click', event => {
                     event.stopPropagation();

@@ -1,3 +1,4 @@
+
 export default class PlaylistView {
     constructor(navigationView) {
         this.navigationView = navigationView;
@@ -32,7 +33,7 @@ export default class PlaylistView {
         artist.textContent = album.artist;
 
         const count = document.createElement('p');
-        count.textContent = `${songs.length} nummer(s)`;
+        count.textContent = `${songs.length} track(s)`;
 
         information.append(type, title, artist, count);
         header.append(imageContainer, information);
@@ -79,11 +80,11 @@ export default class PlaylistView {
         title.textContent = playlist.name;
 
         const count = document.createElement('p');
-        count.textContent = `${songs.length} nummer(s)`;
+        count.textContent = `${songs.length} track(s)`;
 
         const coverButton = document.createElement('button');
         coverButton.className = 'secondary-button';
-        coverButton.textContent = 'Cover wijzigen';
+        coverButton.textContent = 'Change cover';
         coverButton.addEventListener('click', onChangeCover);
 
         information.append(type, title, count, coverButton);
@@ -105,7 +106,7 @@ export default class PlaylistView {
         container.innerHTML = '';
 
         if (songs.length === 0) {
-            container.textContent = 'Deze lijst bevat nog geen nummers.';
+            container.textContent = 'This list does not contain any tracks yet.';
             return;
         }
 
@@ -131,7 +132,7 @@ export default class PlaylistView {
                 const removeButton = document.createElement('button');
                 removeButton.className = 'song-action danger';
                 removeButton.textContent = '×';
-                removeButton.title = 'Verwijderen uit playlist';
+                removeButton.title = 'Remove from playlist';
 
                 removeButton.addEventListener('click', event => {
                     event.stopPropagation();

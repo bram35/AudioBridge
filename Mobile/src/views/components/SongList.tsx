@@ -1,3 +1,4 @@
+
 import React from 'react';
 import {
     ActivityIndicator,
@@ -51,8 +52,8 @@ export default function SongList(props: Props) {
                     {!refreshing && <ActivityIndicator color="white" />}
                     <Text style={styles.empty}>
                         {connected
-                            ? 'Muziekbibliotheek laden...'
-                            : 'Verbinding met pc maken...'}
+                            ? 'Loading music library...'
+                            : 'Connecting to PC...'}
                     </Text>
                 </View>
             }

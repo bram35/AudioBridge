@@ -76,11 +76,11 @@ class MusicController {
                 const result = await this.dialog.showOpenDialog(
                     mainWindow,
                     {
-                        title: 'Selecteer een playlistcover',
+                        title: 'Select a playlist cover',
                         properties: ['openFile'],
                         filters: [
                             {
-                                name: 'Afbeeldingen',
+                                name: 'Images',
                                 extensions: ['jpg', 'jpeg', 'png', 'webp']
                             }
                         ]
@@ -138,7 +138,7 @@ class MusicController {
             const mainWindow = this.getMainWindow();
 
             const result = await this.dialog.showOpenDialog(mainWindow, {
-                title: 'Selecteer je muziekmap',
+                title: 'Select your music folder',
                 properties: ['openDirectory']
             });
 

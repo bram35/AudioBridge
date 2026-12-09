@@ -65,10 +65,10 @@ export default function Player(props: Props) {
 
                     <View style={styles.collapsedTextContainer}>
                         <Text style={styles.collapsedTitle} numberOfLines={1}>
-                            {currentSong?.title || 'Geen nummer geselecteerd'}
+                            {currentSong?.title || 'No track selected'}
                         </Text>
                         <Text style={styles.collapsedArtist} numberOfLines={1}>
-                            {currentSong?.artist || 'Selecteer een nummer'}
+                            {currentSong?.artist || 'Select a track'}
                         </Text>
                     </View>
                 </TouchableOpacity>
@@ -118,7 +118,7 @@ export default function Player(props: Props) {
         <View style={styles.player}>
             <View style={styles.playerExpandedHeader}>
                 <Text style={styles.playerExpandedLabel}>
-                    NU AAN HET AFSPELEN
+                    NOW PLAYING
                 </Text>
 
                 <TouchableOpacity
@@ -141,11 +141,11 @@ export default function Player(props: Props) {
             )}
 
             <Text style={styles.nowPlaying} numberOfLines={1}>
-                {currentSong?.title || 'Geen nummer geselecteerd'}
+                {currentSong?.title || 'No track selected'}
             </Text>
 
             <Text style={styles.artist} numberOfLines={1}>
-                {currentSong?.artist || 'Selecteer een nummer'}
+                {currentSong?.artist || 'Select a track'}
             </Text>
 
             <Slider

@@ -1,3 +1,4 @@
+
 import { state } from '../scripts/state.js';
 
 export default class LibraryController {
@@ -49,7 +50,7 @@ export default class LibraryController {
             this.queueController?.renderQueue();
         } catch (error) {
             this.musicResult.textContent =
-                'Muziekbibliotheek kon niet worden geladen.';
+                'The music library could not be loaded.';
 
             console.error('Nummers laden mislukt:', error);
         }
@@ -118,26 +119,26 @@ export default class LibraryController {
 
     async importMusic() {
         this.importButton.disabled = true;
-        this.musicResult.textContent = 'Muziekmap wordt ingelezen...';
+        this.musicResult.textContent = 'Scanning music folder...';
 
         try {
             const result = await window.bridge.scanMusicFolder();
 
             if (result.canceled) {
-                this.musicResult.textContent = 'Importeren geannuleerd.';
+                this.musicResult.textContent = 'Import cancelled.';
             } else if (result.error) {
                 this.musicResult.textContent =
-                    `Fout bij importeren: ${result.error}`;
+                    `Import error: ${result.error}`;
             } else {
                 this.musicResult.textContent =
-                    `${result.imported} nummer(s) geïmporteerd. ` +
-                    `${result.failed} mislukt.`;
+                    `${result.imported} track(s) imported. ` +
+                    `${result.failed} failed.`;
 
                 await this.refreshLibrary();
             }
         } catch (error) {
             this.musicResult.textContent =
-                'Er ging iets mis tijdens het importeren.';
+                'Something went wrong while importing.';
 
             console.error('Importeren mislukt:', error);
         } finally {
@@ -153,6 +154,6 @@ export default class LibraryController {
             await this.playlistController.loadPlaylists();
         }
 
-        this.musicResult.textContent = 'Bibliotheek vernieuwd.';
+        this.musicResult.textContent = 'Library refreshed.';
     }
 }

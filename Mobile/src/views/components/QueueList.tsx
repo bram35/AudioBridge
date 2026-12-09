@@ -22,7 +22,7 @@ export default function QueueList({
     if (queue.length === 0) {
         return (
             <View>
-                <Text>De wachtrij is leeg.</Text>
+                <Text>The queue is empty.</Text>
             </View>
         );
     }
