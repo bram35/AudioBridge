@@ -40,6 +40,29 @@ contextBridge.exposeInMainWorld('bridge', {
     updateQueueState: (queue, currentSongIndex) =>
         ipcRenderer.invoke('update-queue-state', queue, currentSongIndex),
 
+    getThemes: () =>
+        ipcRenderer.invoke('get-themes'),
+
+    getThemeUrl: themeName =>
+        ipcRenderer.invoke('get-theme-url', themeName),
+
+    setTheme: themeName =>
+        ipcRenderer.invoke('set-theme', themeName),
+
+    openStylingFolder: () =>
+        ipcRenderer.invoke('open-styling-folder'),
+
+    openStylingImagesFolder: () =>
+        ipcRenderer.invoke('open-styling-images-folder'),
+
+    onStylingChange: callback => {
+        ipcRenderer.removeAllListeners('styling-changed');
+
+        ipcRenderer.on('styling-changed', (event, data) => {
+            callback(data);
+        });
+    },
+
     onStatus: callback => {
         ipcRenderer.removeAllListeners('connection-status');
 

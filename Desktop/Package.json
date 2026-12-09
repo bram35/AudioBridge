@@ -1,7 +1,7 @@
 
 {
     "name": "textbridge-desktop",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "AudioBridge desktop application",
     "main": "Main.js",
     "scripts": {
@@ -19,6 +19,8 @@
             "Main.js",
             "preload.js",
             "index.html",
+            "src/**/*",
+            "styling/**/*",
             "**/*",
             "!dist/**/*",
             "!node_modules/.cache/**/*",

@@ -8,7 +8,8 @@
 
     <title>AudioBridge</title>
 
-    <link rel="stylesheet" href="src/styles/style.css">
+    <link rel="stylesheet" href="src/styles/core.css">
+    <link rel="stylesheet" id="theme-stylesheet">
 </head>
 
 <body>
@@ -141,6 +142,31 @@
             </section>
 
             <section class="page" id="page-settings">
+                <div class="settings-card">
+                    <h2>Appearance</h2>
+
+                    <p>Choose a theme for AudioBridge.</p>
+
+                    <label for="theme-select">Theme</label>
+                    <select id="theme-select">
+                        <option value="default.css">Default</option>
+                    </select>
+
+                    <div class="settings-actions">
+                        <button id="open-styling-folder" class="secondary-button">
+                            Open styling folder
+                        </button>
+
+                        <button id="open-images-folder" class="secondary-button">
+                            Open images folder
+                        </button>
+                    </div>
+
+                    <p>
+                        Add your own CSS files to the styling folder and images
+                        to the img folder.
+                </div>
+
                 <div class="settings-card">
                     <h2>Connection</h2>
 
