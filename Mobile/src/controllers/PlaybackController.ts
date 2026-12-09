@@ -46,7 +46,7 @@ export default class PlaybackController {
             localPath
         });
 
-        this.audio.play(source);
+        await this.audio.play(source, song);
 
         if (synchronize) {
             this.sendCommand('select', song.id, 0);

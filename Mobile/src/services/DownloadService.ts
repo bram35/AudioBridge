@@ -22,12 +22,7 @@ export default class DownloadService {
     ): Promise<string> {
         await this.ensureMusicDirectory();
 
-        const extension = (song.format || 'mp3')
-            .replace(/^\./, '')
-            .toLowerCase()
-            .replace(/[^a-z0-9]/g, '') || 'mp3';
-
-        const destination = `${MUSIC_DIRECTORY}${song.id}.${extension}`;
+        const destination = `${MUSIC_DIRECTORY}${song.id}.mp3`;
         const existing = await FileSystem.getInfoAsync(destination);
 
         if (existing.exists) {
@@ -36,7 +31,7 @@ export default class DownloadService {
         }
 
         const download = FileSystem.createDownloadResumable(
-            `${baseUrl}/music/${song.id}`,
+            `${baseUrl}/mobile-music/${song.id}`,
             destination,
             {},
             progress => {
@@ -59,6 +54,7 @@ export default class DownloadService {
 
         await this.database.saveSong({
             ...song,
+            format: 'mp3',
             localPath: result.uri
         });
 
@@ -68,12 +64,7 @@ export default class DownloadService {
     }
 
     async deleteSong(song: Song): Promise<void> {
-        const extension = (song.format || 'mp3')
-            .replace(/^\./, '')
-            .toLowerCase()
-            .replace(/[^a-z0-9]/g, '') || 'mp3';
-
-        const path = `${MUSIC_DIRECTORY}${song.id}.${extension}`;
+        const path = `${MUSIC_DIRECTORY}${song.id}.mp3`;
         const info = await FileSystem.getInfoAsync(path);
 
         if (info.exists) {
@@ -84,12 +75,7 @@ export default class DownloadService {
     }
 
     async isDownloaded(song: Song): Promise<boolean> {
-        const extension = (song.format || 'mp3')
-            .replace(/^\./, '')
-            .toLowerCase()
-            .replace(/[^a-z0-9]/g, '') || 'mp3';
-
-        const path = `${MUSIC_DIRECTORY}${song.id}.${extension}`;
+        const path = `${MUSIC_DIRECTORY}${song.id}.mp3`;
         const info = await FileSystem.getInfoAsync(path);
 
         return info.exists;

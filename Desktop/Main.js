@@ -92,7 +92,8 @@ app.whenReady().then(() => {
 
     httpMusicService = new HttpMusicService(
         musicModel,
-        HTTP_PORT
+        HTTP_PORT,
+        app.getPath('userData')
     );
 
     discoveryService = new DiscoveryService(
