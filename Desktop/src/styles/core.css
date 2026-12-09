@@ -1,0 +1,465 @@
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+button,
+input,
+select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: not-allowed;
+}
+
+.app {
+    display: flex;
+    min-height: 100vh;
+    padding-bottom: 150px;
+}
+
+.sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 150px;
+    left: 0;
+    width: 230px;
+    display: flex;
+    flex-direction: column;
+}
+
+.logo {
+    flex-shrink: 0;
+}
+
+.navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.nav-button {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    text-align: left;
+}
+
+.nav-button span {
+    width: 22px;
+    text-align: center;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+}
+
+.main-content {
+    width: calc(100% - 230px);
+    margin-left: 230px;
+    min-width: 0;
+}
+
+.page {
+    display: none;
+}
+
+.page.active {
+    display: block;
+}
+
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.album-grid,
+.playlist-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+    gap: 18px;
+}
+
+.album-card,
+.playlist-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    text-align: left;
+}
+
+.album-card strong,
+.playlist-card strong,
+.album-card span,
+.playlist-card span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.album-cover,
+.playlist-cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+}
+
+.album-cover img,
+.playlist-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.back-button {
+    display: block;
+}
+
+.detail-header {
+    display: flex;
+    align-items: end;
+    gap: 25px;
+}
+
+.detail-cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 190px;
+    height: 190px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.detail-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.song-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.song {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.song-information {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.song-information strong,
+.song-information span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.song-duration {
+    white-space: nowrap;
+}
+
+.song-actions {
+    display: flex;
+    gap: 5px;
+}
+
+.library-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.library-toolbar input {
+    width: 100%;
+    max-width: 500px;
+}
+
+.playlist-actions,
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.settings-card {
+    max-width: 750px;
+}
+
+.settings-card select {
+    display: block;
+    width: 100%;
+}
+
+.dialog-content {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.player {
+    position: fixed;
+    z-index: 10;
+    bottom: 0;
+    left: 0;
+    right: 0;
+}
+
+.player-content {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.cover {
+    width: 65px;
+    height: 65px;
+    flex-shrink: 0;
+    object-fit: cover;
+}
+
+.cover-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.track-information {
+    flex: 1;
+    min-width: 0;
+}
+
+.track-information strong,
+.track-information span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.player-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.progress-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#progress {
+    flex: 1;
+}
+
+.volume-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 15px;
+}
+
+#volume {
+    width: 90px;
+}
+
+input[type="range"] {
+    cursor: pointer;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.queue-panel {
+    position: fixed;
+    right: 24px;
+    bottom: 110px;
+    width: 350px;
+    max-height: 450px;
+    overflow-y: auto;
+    z-index: 1000;
+}
+
+.queue-panel[hidden] {
+    display: none;
+}
+
+.queue-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.queue-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: grab;
+}
+
+.queue-song-information {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 4px;
+}
+
+.queue-song-information strong,
+.queue-song-information span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.queue-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+@media (max-width: 850px) {
+    .sidebar {
+        width: 180px;
+    }
+
+    .main-content {
+        width: calc(100% - 180px);
+        margin-left: 180px;
+    }
+
+    .album-grid,
+    .playlist-grid {
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .app {
+        padding-bottom: 145px;
+    }
+
+    .sidebar {
+        top: auto;
+        right: 0;
+        bottom: 145px;
+        width: auto;
+        height: 62px;
+        flex-direction: row;
+    }
+
+    .logo,
+    .sidebar-bottom {
+        display: none;
+    }
+
+    .navigation {
+        flex-direction: row;
+        justify-content: space-around;
+        height: 100%;
+        gap: 2px;
+    }
+
+    .nav-button {
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        text-align: center;
+    }
+
+    .main-content {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .album-grid,
+    .playlist-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .detail-header {
+        align-items: center;
+        gap: 15px;
+    }
+
+    .detail-cover {
+        width: 115px;
+        height: 115px;
+    }
+
+    .song {
+        gap: 8px;
+    }
+
+    .player-content {
+        gap: 10px;
+    }
+
+    .cover {
+        width: 48px;
+        height: 48px;
+    }
+
+    .player-controls {
+        gap: 4px;
+    }
+
+    .volume-container {
+        display: none;
+    }
+
+    .library-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .section-heading {
+        align-items: flex-start;
+    }
+
+    .playlist-actions {
+        gap: 7px;
+    }
+}

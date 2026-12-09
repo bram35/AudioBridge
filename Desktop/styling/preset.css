@@ -1,0 +1,174 @@
+/* General */
+body {}
+button {}
+button:disabled {}
+
+/* Sidebar */
+.sidebar {}
+.logo {}
+.logo h2 {}
+.navigation {}
+.nav-button {}
+.nav-button span {}
+.nav-button:hover,
+.nav-button.active {}
+.sidebar-bottom {}
+
+/* Main content */
+.main-content {}
+.topbar {}
+.topbar h1 {}
+.topbar p {}
+.page {}
+.page.active {}
+.section {}
+.section-heading {}
+.section-heading h2 {}
+.text-button,
+.back-button {}
+.text-button:hover,
+.back-button:hover {}
+
+/* Albums & playlists */
+.album-grid,
+.playlist-grid {}
+.album-card,
+.playlist-card {}
+.album-card:hover,
+.playlist-card:hover {}
+.album-card strong,
+.playlist-card strong {}
+.album-card span,
+.playlist-card span {}
+.album-cover,
+.playlist-cover {}
+.album-cover img {}
+.playlist-cover {}
+
+/* Details */
+.detail-header {}
+.detail-cover {}
+.detail-cover img {}
+.detail-header h2 {}
+.detail-header p {}
+.detail-header span {}
+
+/* Songs */
+.song-list {}
+.song {}
+.song:hover {}
+.song.active {}
+.song-information {}
+.song-information strong {}
+.song-information span {}
+.song-duration {}
+.song-actions {}
+.song-action {}
+.song-action:hover {}
+.song-action.danger {}
+
+/* Library */
+.library-toolbar {}
+.library-toolbar input {}
+.library-toolbar input:focus {}
+
+/* Buttons */
+.primary-button,
+.secondary-button {}
+.primary-button {}
+.primary-button:hover {}
+.secondary-button {}
+.secondary-button:hover {}
+.danger {}
+
+/* Settings */
+.playlist-actions {}
+.settings-card {}
+.settings-card h2 {}
+.settings-card p {}
+.settings-card label {}
+.settings-card select {}
+.settings-actions {}
+#music-result {}
+#status {}
+#addresses p {}
+
+/* Dialogs */
+dialog {}
+dialog::backdrop {}
+.dialog-content {}
+.dialog-content h2 {}
+.dialog-content select {}
+.dialog-content input {}
+.dialog-actions {}
+
+/* Player */
+.player {}
+.player-content {}
+.cover {}
+.cover-placeholder {}
+[hidden] {}
+.track-information {}
+.track-information strong,
+.track-information span {}
+.track-information span {}
+.player-controls {}
+.player-controls button {}
+.player-controls button:hover {}
+.progress-container {}
+input[type="range"] {}
+#progress {}
+.volume-container {}
+#volume {}
+
+/* Queue */
+.queue-panel {}
+.queue-panel[hidden] {}
+.queue-header {}
+.queue-header h3 {}
+.queue-item {}
+.queue-item.dragging {}
+.queue-item.drag-over {}
+.queue-item.active {}
+.queue-song-information {}
+.queue-song-information strong,
+.queue-song-information span {}
+.queue-actions {}
+
+/* Tablet */
+@media (max-width: 850px) {
+    .sidebar {}
+    .main-content {}
+    .album-grid,
+    .playlist-grid {}
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+    .app {}
+    .sidebar {}
+    .logo,
+    .sidebar-bottom {}
+    .navigation {}
+    .nav-button {}
+    .nav-button span {}
+    .main-content {}
+    .topbar h1 {}
+    .album-grid,
+    .playlist-grid {}
+    .detail-header {}
+    .detail-cover {}
+    .detail-header h2 {}
+    .song {}
+    .song-action {}
+    .player {}
+    .player-content {}
+    .cover {}
+    .player-controls {}
+    .player-controls button {}
+    .volume-container {}
+    .library-toolbar {}
+    .section-heading {}
+    .playlist-actions {}
+    .playlist-actions button {}
+}
