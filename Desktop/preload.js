@@ -34,6 +34,9 @@ contextBridge.exposeInMainWorld('bridge', {
     scanMusicFolder: () =>
         ipcRenderer.invoke('scan-music-folder'),
 
+    refreshMusic: () =>
+        ipcRenderer.invoke('refresh-music'),
+
     updatePlaybackState: state =>
         ipcRenderer.invoke('update-playback-state', state),
 
