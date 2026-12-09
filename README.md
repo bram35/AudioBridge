@@ -2,6 +2,11 @@
 
 AudioBridge is an open-source music player that connects your PC music library to your Android phone over your local network.
 
+## Installation Guide
+download both the exe (pc) and apk (mobile) from the same release.
+install both applications
+make sure your devices are on the same local network
+
 ## Latest Release
 
 [Download AudioBridge 1.1.0](https://github.com/bram35/AudioBridge/releases/latest)
