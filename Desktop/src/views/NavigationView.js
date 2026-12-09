@@ -1,11 +1,12 @@
+
 const pageTitles = {
-    home: ['Home', 'Je muziek, allemaal op één plek.'],
-    albums: ['Albums', 'Je volledige albumcollectie.'],
-    playlists: ['Playlists', 'Je eigen samengestelde muziek.'],
-    library: ['Bibliotheek', 'Alle nummers in je bibliotheek.'],
-    settings: ['Instellingen', 'Beheer je verbinding en muziekbibliotheek.'],
-    'album-detail': ['Album', 'Bekijk de nummers van dit album.'],
-    'playlist-detail': ['Playlist', 'Bekijk en beheer je playlist.']
+    home: ['Home', 'Your music, all in one place.'],
+    albums: ['Albums', 'Your complete album collection.'],
+    playlists: ['Playlists', 'Your personal music collections.'],
+    library: ['Library', 'All tracks in your library.'],
+    settings: ['Settings', 'Manage your connection and music library.'],
+    'album-detail': ['Album', 'View the tracks in this album.'],
+    'playlist-detail': ['Playlist', 'View and manage your playlist.']
 };
 
 export default class NavigationView {

@@ -25,7 +25,7 @@ export default function PlaylistList({
         return (
             <View style={{ padding: 16 }}>
                 <Text style={{ color: '#ffffff' }}>
-                    Je hebt nog geen playlists.
+                    You don't have any playlists yet.
                 </Text>
             </View>
         );
@@ -87,7 +87,7 @@ export default function PlaylistList({
                             </Text>
 
                             <Text style={{ color: '#888888' }}>
-                                {playlist.songCount} nummers
+                                {playlist.songCount} tracks
                             </Text>
                         </View>
                     </TouchableOpacity>
@@ -96,7 +96,7 @@ export default function PlaylistList({
                         onPress={() => onDeletePlaylist(playlist)}
                     >
                         <Text style={{ color: '#cc6666' }}>
-                            Verwijderen
+                            Delete
                         </Text>
                     </TouchableOpacity>
                 </View>

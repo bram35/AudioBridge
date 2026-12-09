@@ -1,3 +1,4 @@
+
 import React from 'react';
 import {
     ActivityIndicator, Modal, ScrollView, Text,
@@ -39,30 +40,30 @@ export default function SyncModal(props: Props) {
             <View style={styles.modalBackground}>
                 <View style={styles.modal}>
                     <View style={styles.modalHeader}>
-                        <Text style={styles.modalTitle}>Muziek synchroniseren</Text>
+                        <Text style={styles.modalTitle}>Sync Music</Text>
                         <TouchableOpacity disabled={isDownloading} onPress={onClose}>
                             <Text style={styles.closeButton}>✕</Text>
                         </TouchableOpacity>
                     </View>
 
                     <Text style={styles.modalDescription}>
-                        Selecteer de muzieknummers die je op je telefoon wilt opslaan.
+                        Select the tracks you want to save on your phone.
                     </Text>
 
                     <View style={styles.totalContainer}>
                         <View>
-                            <Text style={styles.totalLabel}>Nog te downloaden</Text>
-                            <Text style={styles.totalValue}>{songsToDownload.length} nummers</Text>
+                            <Text style={styles.totalLabel}>Remaining downloads</Text>
+                            <Text style={styles.totalValue}>{songsToDownload.length} tracks</Text>
                         </View>
                         <View>
-                            <Text style={styles.totalLabel}>Geschatte grootte</Text>
+                            <Text style={styles.totalLabel}>Estimated size</Text>
                             <Text style={styles.totalValue}>{formatBytes(totalDownloadSize)}</Text>
                         </View>
                     </View>
 
                     <ScrollView style={styles.syncList}>
                         {songs.length === 0 ? (
-                            <Text style={styles.empty}>Nog geen muzieknummers ontvangen van de pc.</Text>
+                            <Text style={styles.empty}>No tracks received from the PC yet.</Text>
                         ) : songs.map(song => {
                             const downloaded = downloadedIds.includes(song.id);
 
@@ -71,7 +72,7 @@ export default function SyncModal(props: Props) {
                                     <View style={styles.syncSongInfo}>
                                         <Text style={styles.syncSongTitle} numberOfLines={1}>{song.title}</Text>
                                         <Text style={styles.syncSongArtist} numberOfLines={1}>
-                                            {song.artist || 'Onbekende artiest'}
+                                            {song.artist || 'Unknown artist'}
                                         </Text>
                                     </View>
                                     <View style={styles.syncSongRight}>
@@ -80,7 +81,7 @@ export default function SyncModal(props: Props) {
                                             styles.syncSongStatus,
                                             downloaded && styles.downloadedText
                                         ]}>
-                                            {downloaded ? '✓ Gedownload' : 'Nieuw'}
+                                            {downloaded ? '✓ Downloaded' : 'New'}
                                         </Text>
                                     </View>
                                 </View>
@@ -106,18 +107,18 @@ export default function SyncModal(props: Props) {
                     >
                         <Text style={styles.confirmButtonText}>
                             {isDownloading
-                                ? 'Bezig met downloaden...'
+                                ? 'Downloading...'
                                 : !connected
-                                    ? 'Niet verbonden met pc'
+                                    ? 'Not connected to PC'
                                     : songsToDownload.length === 0
-                                        ? 'Alles is gesynchroniseerd'
-                                        : 'Bevestigen en downloaden'}
+                                        ? 'Everything is synced'
+                                        : 'Confirm and download'}
                         </Text>
                     </TouchableOpacity>
 
                     {!connected && (
                         <Text style={styles.offlineMessage}>
-                            Verbind met je pc om nieuwe muziek te downloaden.
+                            Connect to your PC to download new music.
                         </Text>
                     )}
                 </View>

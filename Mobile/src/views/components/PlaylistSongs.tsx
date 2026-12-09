@@ -63,7 +63,7 @@ export default function PlaylistSongs({
                             onPress={() => onRemoveSong(song)}
                         >
                             <Text style={{ color: '#cc6666' }}>
-                                Verwijderen
+                                Remove
                             </Text>
                         </TouchableOpacity>
                     </View>

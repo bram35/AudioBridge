@@ -179,7 +179,7 @@ export default class PlaylistController {
             }
         } catch (error) {
             console.error('Playlistcover wijzigen mislukt:', error);
-            alert('De playlistcover kon niet worden gewijzigd.');
+            alert('The playlist cover could not be changed.');
         }
     }
 
@@ -199,7 +199,7 @@ export default class PlaylistController {
             await this.loadPlaylists();
         } catch (error) {
             console.error('Playlist aanmaken mislukt:', error);
-            alert(error.message || 'Playlist aanmaken mislukt.');
+            alert(error.message || 'Failed to create playlist.');
         }
     }
 
@@ -208,7 +208,7 @@ export default class PlaylistController {
             return;
         }
 
-        if (!confirm('Weet je zeker dat je deze playlist wilt verwijderen?')) {
+        if (!confirm('Are you sure you want to delete this playlist?')) {
             return;
         }
 
@@ -222,7 +222,7 @@ export default class PlaylistController {
             this.navigationView.showPage('playlists');
         } catch (error) {
             console.error('Playlist verwijderen mislukt:', error);
-            alert('Playlist verwijderen mislukt.');
+            alert('Failed to delete playlist.');
         }
     }
 
@@ -230,7 +230,7 @@ export default class PlaylistController {
         await this.loadPlaylists();
 
         if (state.playlists.length === 0) {
-            alert('Maak eerst een playlist aan.');
+            alert('Create a playlist first.');
             return;
         }
 
@@ -268,7 +268,7 @@ export default class PlaylistController {
             await this.loadPlaylists();
         } catch (error) {
             console.error('Nummer toevoegen mislukt:', error);
-            alert('Het nummer kon niet worden toegevoegd.');
+            alert('The song could not be added.');
         }
     }
 
@@ -290,7 +290,7 @@ export default class PlaylistController {
             await this.loadPlaylists();
         } catch (error) {
             console.error('Nummer verwijderen mislukt:', error);
-            alert('Het nummer kon niet worden verwijderd.');
+            alert('The song could not be removed.');
         }
     }
 

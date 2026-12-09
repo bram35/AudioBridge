@@ -1,3 +1,4 @@
+
 import { formatDuration } from '../scripts/utils.js';
 
 export default class QueueView {
@@ -6,7 +7,7 @@ export default class QueueView {
         this.queueButton.id = 'queue-button';
         this.queueButton.className = 'secondary-button';
         this.queueButton.textContent = 'Queue';
-        this.queueButton.title = 'Bekijk afspeelwachtrij';
+        this.queueButton.title = 'View play queue';
 
         document.getElementById('next').parentElement.appendChild(
             this.queueButton
@@ -19,7 +20,7 @@ export default class QueueView {
 
         this.queuePanel.innerHTML = `
             <div class="queue-header">
-                <h3>Afspeelwachtrij</h3>
+                <h3>Play Queue</h3>
                 <button id="close-queue" class="song-action">×</button>
             </div>
             <div id="queue-list"></div>
@@ -52,7 +53,7 @@ export default class QueueView {
         this.queueButton.textContent = `Queue (${queue.length})`;
 
         if (queue.length === 0) {
-            container.textContent = 'De queue is leeg.';
+            container.textContent = 'The queue is empty.';
             return;
         }
 
@@ -72,7 +73,7 @@ export default class QueueView {
             title.textContent = song.title;
 
             const artist = document.createElement('span');
-            artist.textContent = song.artist || 'Onbekende artiest';
+            artist.textContent = song.artist || 'Unknown artist';
 
             information.append(title, artist);
 
@@ -82,7 +83,7 @@ export default class QueueView {
             const playButton = document.createElement('button');
             playButton.className = 'song-action';
             playButton.textContent = '▶';
-            playButton.title = 'Afspelen';
+            playButton.title = 'Play';
             playButton.addEventListener('click', () => {
                 callbacks.onPlay(index);
             });
@@ -90,7 +91,7 @@ export default class QueueView {
             const removeButton = document.createElement('button');
             removeButton.className = 'song-action danger';
             removeButton.textContent = '×';
-            removeButton.title = 'Verwijderen uit queue';
+            removeButton.title = 'Remove from queue';
             removeButton.addEventListener('click', () => {
                 callbacks.onRemove(index);
             });

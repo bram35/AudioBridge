@@ -22,7 +22,7 @@ export default function AlbumList({
     if (albums.length === 0) {
         return (
             <View>
-                <Text>Geen albums gevonden.</Text>
+                <Text>No albums found.</Text>
             </View>
         );
     }
@@ -76,7 +76,7 @@ export default function AlbumList({
                         </Text>
 
                         <Text style={{ color: '#888888' }}>
-                            {album.songCount} nummers
+                            {album.songCount} tracks
                         </Text>
                     </View>
                 </TouchableOpacity>

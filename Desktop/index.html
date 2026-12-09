@@ -1,11 +1,12 @@
+
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>TextBridge</title>
+    <title>AudioBridge</title>
 
     <link rel="stylesheet" href="src/styles/style.css">
 </head>
@@ -14,7 +15,7 @@
     <div class="app">
         <aside class="sidebar">
             <div class="logo">
-                <h2>TextBridge</h2>
+                <h2>AudioBridge</h2>
             </div>
 
             <nav class="navigation">
@@ -35,14 +36,14 @@
 
                 <button class="nav-button" data-page="library">
                     <span>☷</span>
-                    Bibliotheek
+                    Library
                 </button>
             </nav>
 
             <div class="sidebar-bottom">
                 <button class="nav-button" data-page="settings">
                     <span>⚙</span>
-                    Instellingen
+                    Settings
                 </button>
             </div>
         </aside>
@@ -51,16 +52,16 @@
             <header class="topbar">
                 <div>
                     <h1 id="page-title">Home</h1>
-                    <p id="page-description">Je muziek, allemaal op één plek.</p>
+                    <p id="page-description">Your music, all in one place.</p>
                 </div>
             </header>
 
             <section class="page active" id="page-home">
                 <div class="section">
                     <div class="section-heading">
-                        <h2>Recent toegevoegde albums</h2>
+                        <h2>Recently added albums</h2>
                         <button class="text-button" data-goto="albums">
-                            Alles bekijken
+                            View all
                         </button>
                     </div>
 
@@ -69,9 +70,9 @@
 
                 <div class="section">
                     <div class="section-heading">
-                        <h2>Je playlists</h2>
+                        <h2>Your playlists</h2>
                         <button class="text-button" data-goto="playlists">
-                            Alles bekijken
+                            View all
                         </button>
                     </div>
 
@@ -85,7 +86,7 @@
 
             <section class="page" id="page-album-detail">
                 <button class="back-button" data-goto="albums">
-                    ← Terug naar albums
+                    ← Back to albums
                 </button>
 
                 <div id="album-detail-header" class="detail-header"></div>
@@ -95,10 +96,10 @@
 
             <section class="page" id="page-playlists">
                 <div class="section-heading">
-                    <h2>Je playlists</h2>
+                    <h2>Your playlists</h2>
 
                     <button id="create-playlist" class="primary-button">
-                        + Nieuwe playlist
+                        + New playlist
                     </button>
                 </div>
 
@@ -107,14 +108,14 @@
 
             <section class="page" id="page-playlist-detail">
                 <button class="back-button" data-goto="playlists">
-                    ← Terug naar playlists
+                    ← Back to playlists
                 </button>
 
                 <div id="playlist-detail-header" class="detail-header"></div>
 
                 <div class="playlist-actions">
                     <button id="playlist-play" class="primary-button">
-                        ▶ Afspelen
+                        ▶ Play
                     </button>
 
                     <button id="playlist-shuffle" class="secondary-button">
@@ -122,7 +123,7 @@
                     </button>
 
                     <button id="delete-playlist" class="secondary-button danger">
-                        Playlist verwijderen
+                        Delete playlist
                     </button>
                 </div>
 
@@ -131,7 +132,7 @@
 
             <section class="page" id="page-library">
                 <div class="library-toolbar">
-                    <input type="search" id="library-search" placeholder="Zoek op nummer, artiest of album...">
+                    <input type="search" id="library-search" placeholder="Search by track, artist or album...">
 
                     <span id="library-count"></span>
                 </div>
@@ -141,30 +142,30 @@
 
             <section class="page" id="page-settings">
                 <div class="settings-card">
-                    <h2>Verbinding</h2>
+                    <h2>Connection</h2>
 
-                    <p id="status">Verbinden...</p>
+                    <p id="status">Connecting...</p>
 
                     <div id="addresses"></div>
 
-                    <p>WebSocket-poort: 3001</p>
-                    <p>HTTP-poort: 3002</p>
+                    <p>WebSocket port: 3001</p>
+                    <p>HTTP port: 3002</p>
                 </div>
 
                 <div class="settings-card">
-                    <h2>Muziekbibliotheek</h2>
+                    <h2>Music Library</h2>
 
                     <p>
-                        Importeer een map of vernieuw je bestaande muziekbibliotheek.
+                        Import a folder or refresh your existing music library.
                     </p>
 
                     <div class="settings-actions">
                         <button id="import-music" class="primary-button">
-                            Muziekmap importeren
+                            Import music folder
                         </button>
 
                         <button id="refresh-music" class="secondary-button">
-                            Vernieuwen
+                            Refresh
                         </button>
                     </div>
 
@@ -176,21 +177,21 @@
 
     <div class="player">
         <div class="player-content">
-            <img id="cover" class="cover" alt="Albumhoes" hidden>
+            <img id="cover" class="cover" alt="Album cover" hidden>
 
             <div id="cover-placeholder" class="cover cover-placeholder">
                 ♪
             </div>
 
             <div class="track-information">
-                <strong id="player-title">Geen nummer geselecteerd</strong>
-                <span id="player-artist">Selecteer een nummer</span>
+                <strong id="player-title">No track selected</strong>
+                <span id="player-artist">Select a track</span>
             </div>
 
             <div class="player-controls">
-                <button id="previous" title="Vorig nummer">⏮</button>
-                <button id="play-pause" title="Afspelen">▶</button>
-                <button id="next" title="Volgend nummer">⏭</button>
+                <button id="previous" title="Previous track">⏮</button>
+                <button id="play-pause" title="Play">▶</button>
+                <button id="next" title="Next track">⏭</button>
             </div>
 
             <div class="volume-container">
@@ -211,17 +212,17 @@
 
     <dialog id="create-playlist-dialog">
         <form method="dialog" class="dialog-content">
-            <h2>Nieuwe playlist</h2>
+            <h2>New playlist</h2>
 
-            <input type="text" id="new-playlist-name" placeholder="Naam van je playlist" maxlength="100">
+            <input type="text" id="new-playlist-name" placeholder="Enter playlist name" maxlength="100">
 
             <div class="dialog-actions">
                 <button type="button" id="cancel-create-playlist" class="secondary-button">
-                    Annuleren
+                    Cancel
                 </button>
 
                 <button type="button" id="confirm-create-playlist" class="primary-button">
-                    Aanmaken
+                    Create
                 </button>
             </div>
         </form>
@@ -229,17 +230,17 @@
 
     <dialog id="add-to-playlist-dialog">
         <form method="dialog" class="dialog-content">
-            <h2>Toevoegen aan playlist</h2>
+            <h2>Add to playlist</h2>
 
             <select id="playlist-select"></select>
 
             <div class="dialog-actions">
                 <button value="cancel" class="secondary-button">
-                    Annuleren
+                    Cancel
                 </button>
 
                 <button type="button" id="confirm-add-to-playlist" class="primary-button">
-                    Toevoegen
+                    Add
                 </button>
             </div>
         </form>

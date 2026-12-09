@@ -94,7 +94,7 @@ function MusicScreenContent() {
     const [selectedPC, setSelectedPC] = useState<DiscoveredPC | null>(null);
     const [pcDropdownOpen, setPcDropdownOpen] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [discoveryMessage, setDiscoveryMessage] = useState('Zoeken naar pc...');
+    const [discoveryMessage, setDiscoveryMessage] = useState('Searching for PCs...');
 
     const [albums, setAlbums] = useState<Album[]>([]);
     const [selectedAlbum, setSelectedAlbum] = useState<Album | null>(null);
@@ -153,8 +153,8 @@ function MusicScreenContent() {
 
             return {
                 id: remoteSong.id,
-                title: remoteSong.title ?? localSong?.title ?? 'Onbekend nummer',
-                artist: remoteSong.artist ?? localSong?.artist ?? 'Onbekende artiest',
+                title: remoteSong.title ?? localSong?.title ?? 'Unknown track',
+                artist: remoteSong.artist ?? localSong?.artist ?? 'Unknown artist',
                 album: remoteSong.album ?? localSong?.album ?? '',
                 duration: remoteSong.duration ?? localSong?.duration ?? 0,
                 format: remoteSong.format ?? localSong?.format ?? null,
@@ -181,7 +181,7 @@ function MusicScreenContent() {
         void playlistControllerRef.current
             ?.loadLocalPlaylists(pc.id)
             .catch(error => {
-                console.error('Lokale playlists laden mislukt:', error);
+                console.error('Failed to load local playlists:', error);
             });
 
         const httpBaseUrl = `http://${pc.ip}:${pc.httpPort}`;
@@ -191,7 +191,7 @@ function MusicScreenContent() {
 
         savedPCIdRef.current = pc.id;
         void databaseRef.current?.setSetting('selected_pc_id', pc.id);
-        setDiscoveryMessage(`Verbinden met ${pc.name}...`);
+        setDiscoveryMessage(`Connecting to ${pc.name}...`);
     };
 
     const refreshConnection = () => {
@@ -208,7 +208,7 @@ function MusicScreenContent() {
         } else if (discoveredPCs.length > 0) {
             connectToPC(discoveredPCs[0]);
         } else {
-            setDiscoveryMessage('Zoeken naar pc...');
+            setDiscoveryMessage('Searching for PCs...');
         }
 
         refreshTimeoutRef.current = setTimeout(() => {
@@ -226,7 +226,7 @@ function MusicScreenContent() {
     };
 
     const formatBytes = (bytes: number) => {
-        if (!bytes || bytes <= 0) return 'Onbekend';
+        if (!bytes || bytes <= 0) return 'Unknown';
 
         if (bytes < 1024 * 1024) {
             return `${(bytes / 1024).toFixed(1)} KB`;
@@ -245,8 +245,8 @@ function MusicScreenContent() {
 
             if (!permission.granted) {
                 Alert.alert(
-                    'Toegang nodig',
-                    'Geef TextBridge toegang tot je fotos om een playlistafbeelding te kiezen.'
+                    'Permission required',
+                    'Allow AudioBridge to access your photos to choose a playlist image.'
                 );
                 return;
             }
@@ -263,8 +263,8 @@ function MusicScreenContent() {
                 setNewPlaylistImage(result.assets[0]);
             }
         } catch (error) {
-            console.error('Afbeelding selecteren mislukt:', error);
-            Alert.alert('Fout', 'De afbeelding kon niet worden geselecteerd.');
+            console.error('Failed to select image:', error);
+            Alert.alert('Error', 'The image could not be selected.');
         }
     };
 
@@ -394,8 +394,8 @@ function MusicScreenContent() {
                                 setConnected(value);
                                 setDiscoveryMessage(
                                     value
-                                        ? `Verbonden met ${selectedPCRef.current?.name || 'pc'}`
-                                        : 'Verbinding verbroken'
+                                        ? `Connected to ${selectedPCRef.current?.name || 'PC'}`
+                                        : 'Connection lost'
                                 );
 
                                 if (value) {
@@ -430,7 +430,7 @@ function MusicScreenContent() {
                                         .map(song => song.id)
                                 );
                             } catch (error) {
-                                console.error('Bibliotheekfout:', error);
+                                console.error('Library error:', error);
                             }
                         },
 
@@ -445,7 +445,7 @@ function MusicScreenContent() {
                                 void playlistController
                                     .loadPlaylists(receivedPlaylists)
                                     .catch(error => {
-                                        console.error('Playlists opslaan mislukt:', error);
+                                        console.error('Failed to save playlists:', error);
                                     });
                             }
                         },
@@ -484,28 +484,28 @@ function MusicScreenContent() {
                             if (savedPC && selectedPCRef.current?.id !== savedPC.id) {
                                 connectToPC(savedPC);
                             } else if (!savedPC && !selectedPCRef.current) {
-                                setDiscoveryMessage('Opgeslagen pc zoeken...');
+                                setDiscoveryMessage('Searching for saved PC...');
                             }
                         } else if (!selectedPCRef.current && pcs.length > 0) {
                             connectToPC(pcs[0]);
                         } else if (pcs.length === 0 && !connectedRef.current) {
-                            setDiscoveryMessage('Zoeken naar pc...');
+                            setDiscoveryMessage('Searching for PCs...');
                         }
                     },
                     error => {
-                        console.error('Netwerkdetectie mislukt:', error);
+                        console.error('Network discovery failed:', error);
 
                         if (active) {
-                            setDiscoveryMessage('Netwerkdetectie mislukt');
+                            setDiscoveryMessage('Network discovery failed');
                         }
                     }
                 );
             } catch (error) {
-                console.error('Initialisatiefout:', error);
+                console.error('Initialization failed:', error);
 
                 Alert.alert(
-                    'Fout',
-                    'De lokale muziekbibliotheek kon niet worden geladen.'
+                    'Error',
+                    'The local music library could not be loaded.'
                 );
             }
         };
@@ -535,27 +535,27 @@ function MusicScreenContent() {
     const startSync = () => {
         if (!connected) {
             Alert.alert(
-                'Geen verbinding',
-                'Maak eerst verbinding met je pc om muziek te synchroniseren.'
+                'Not connected',
+                'Connect to your PC first to sync music.'
             );
             return;
         }
 
         if (songsToDownload.length === 0) {
             Alert.alert(
-                'Alles gesynchroniseerd',
-                'Alle beschikbare nummers staan al op je telefoon.'
+                'Everything is synced',
+                'All available tracks are already on your phone.'
             );
             return;
         }
 
         Alert.alert(
-            'Synchroniseren',
-            `Je gaat ${songsToDownload.length} nummers downloaden.\n\nGeschatte grootte: ${formatBytes(totalDownloadSize)}\n\nDoorgaan?`,
+            'Sync music',
+            `You are about to download ${songsToDownload.length} tracks.\n\nEstimated size: ${formatBytes(totalDownloadSize)}\n\nContinue?`,
             [
-                { text: 'Annuleren', style: 'cancel' },
+                { text: 'Cancel', style: 'cancel' },
                 {
-                    text: 'Downloaden',
+                    text: 'Download',
                     onPress: () => {
                         void downloadSongs();
                     }
@@ -568,7 +568,7 @@ function MusicScreenContent() {
         const controller = syncControllerRef.current;
 
         if (!controller) {
-            Alert.alert('Fout', 'De lokale database is nog niet klaar.');
+            Alert.alert('Error', 'The local database is not ready yet.');
             return;
         }
 
@@ -625,17 +625,17 @@ function MusicScreenContent() {
             );
 
             Alert.alert(
-                'Synchronisatie voltooid',
-                'Alle nieuwe nummers zijn opgeslagen op je telefoon.'
+                'Sync complete',
+                'All new tracks have been saved to your phone.'
             );
         } catch (error) {
-            console.error('Syncfout:', error);
+            console.error('Sync error:', error);
 
             Alert.alert(
-                'Synchronisatie mislukt',
+                'Sync failed',
                 error instanceof Error
                     ? error.message
-                    : 'Er is iets misgegaan tijdens het downloaden.'
+                    : 'Something went wrong while downloading.'
             );
         } finally {
             setIsDownloading(false);
@@ -649,8 +649,8 @@ function MusicScreenContent() {
 
         if (!played) {
             Alert.alert(
-                'Niet beschikbaar',
-                'Dit nummer is niet gedownload en je telefoon heeft geen verbinding met de pc.'
+                'Not available',
+                'This track has not been downloaded and your phone is not connected to the PC.'
             );
         }
     };
@@ -663,17 +663,17 @@ function MusicScreenContent() {
         const name = newPlaylistName.trim();
 
         if (!name) {
-            Alert.alert('Playlist', 'Vul een naam in.');
+            Alert.alert('Playlist', 'Enter a name.');
             return;
         }
 
         if (!connected) {
-            Alert.alert('Geen verbinding', 'Verbind eerst met je pc.');
+            Alert.alert('Not connected', 'Connect to your PC first.');
             return;
         }
 
         if (newPlaylistImage && !newPlaylistImage.base64) {
-            Alert.alert('Afbeelding', 'De afbeelding kon niet worden gelezen.');
+            Alert.alert('Image', 'The image could not be read.');
             return;
         }
 
@@ -693,12 +693,12 @@ function MusicScreenContent() {
 
     const deletePlaylist = (playlist: Playlist) => {
         Alert.alert(
-            'Playlist verwijderen',
-            `Weet je zeker dat je "${playlist.name}" wilt verwijderen?`,
+            'Delete playlist',
+            `Are you sure you want to delete "${playlist.name}"?`,
             [
-                { text: 'Annuleren', style: 'cancel' },
+                { text: 'Cancel', style: 'cancel' },
                 {
-                    text: 'Verwijderen',
+                    text: 'Delete',
                     style: 'destructive',
                     onPress: () => {
                         playlistControllerRef.current?.deletePlaylist(playlist.id);
@@ -767,7 +767,7 @@ function MusicScreenContent() {
         >
             <View style={styles.header}>
                 <View>
-                    <Text style={styles.title}>TextBridge</Text>
+                    <Text style={styles.title}>AudioBridge</Text>
                     <Text style={styles.headerSubtitle}>Music player</Text>
                 </View>
 
@@ -782,7 +782,7 @@ function MusicScreenContent() {
                             ]}
                         />
                         <Text style={styles.connection}>
-                            {connected ? 'Verbonden' : discoveryMessage}
+                            {connected ? 'Connected' : discoveryMessage}
                         </Text>
                     </View>
 
@@ -790,7 +790,7 @@ function MusicScreenContent() {
                         style={styles.syncButton}
                         onPress={() => setActiveView('settings')}
                     >
-                        <Text style={styles.syncButtonText}>⚙ Instellingen</Text>
+                        <Text style={styles.syncButtonText}>⚙ Settings</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -798,7 +798,7 @@ function MusicScreenContent() {
             <View style={styles.content}>
                 {(activeView === 'album-detail' || activeView === 'playlist-detail' || activeView === 'settings') && (
                     <TouchableOpacity onPress={goBack} style={styles.backButton}>
-                        <Text style={styles.backButtonText}>‹ Terug</Text>
+                        <Text style={styles.backButtonText}>‹ Back</Text>
                     </TouchableOpacity>
                 )}
 
@@ -806,9 +806,9 @@ function MusicScreenContent() {
                     <View style={styles.page}>
                         <View style={styles.pageHeader}>
                             <View>
-                                <Text style={styles.heading}>Muziekbibliotheek</Text>
+                                <Text style={styles.heading}>Music Library</Text>
                                 <Text style={styles.pageSubtitle}>
-                                    {songs.length} nummers
+                                    {songs.length} tracks
                                 </Text>
                             </View>
                         </View>
@@ -860,7 +860,7 @@ function MusicScreenContent() {
                             <View>
                                 <Text style={styles.heading}>Playlists</Text>
                                 <Text style={styles.pageSubtitle}>
-                                    Je eigen muziekcollecties
+                                    Your personal music collections
                                 </Text>
                             </View>
                         </View>
@@ -869,7 +869,7 @@ function MusicScreenContent() {
                             <TextInput
                                 value={newPlaylistName}
                                 onChangeText={setNewPlaylistName}
-                                placeholder="Naam van playlist..."
+                                placeholder="Playlist name..."
                                 placeholderTextColor="#777777"
                                 style={styles.playlistInput}
                             />
@@ -917,10 +917,10 @@ function MusicScreenContent() {
 
                                 <View style={{ flex: 1 }}>
                                     <Text style={{ color: '#ffffff' }}>
-                                        Afbeelding geselecteerd
+                                        Image selected
                                     </Text>
                                     <Text style={{ color: '#999999', fontSize: 12 }}>
-                                        Wordt gebruikt als playlistcover
+                                        This will be used as the playlist cover
                                     </Text>
                                 </View>
 
@@ -931,7 +931,7 @@ function MusicScreenContent() {
                                         color: '#ff6666',
                                         fontSize: 14
                                     }}>
-                                        Verwijderen
+                                        Remove
                                     </Text>
                                 </TouchableOpacity>
                             </View>
@@ -959,7 +959,7 @@ function MusicScreenContent() {
                             />
 
                             <Text style={styles.sectionHeading}>
-                                Nummers toevoegen
+                                Add tracks
                             </Text>
 
                             {songs.map(song => {
@@ -996,15 +996,15 @@ function MusicScreenContent() {
                     <View style={styles.page}>
                         <View style={styles.pageHeader}>
                             <View>
-                                <Text style={styles.heading}>Instellingen</Text>
+                                <Text style={styles.heading}>Settings</Text>
                                 <Text style={styles.pageSubtitle}>
-                                    Verbinding en synchronisatie
+                                    Connection and synchronization
                                 </Text>
                             </View>
                         </View>
 
                         <Text style={{ color: '#ffffff', fontSize: 16, marginBottom: 10 }}>
-                            Geselecteerde pc
+                            Selected PC
                         </Text>
 
                         <TouchableOpacity
@@ -1021,10 +1021,10 @@ function MusicScreenContent() {
                         >
                             <View>
                                 <Text style={{ color: '#ffffff', fontSize: 15 }}>
-                                    {selectedPC?.name || 'Geen pc geselecteerd'}
+                                    {selectedPC?.name || 'No PC selected'}
                                 </Text>
                                 <Text style={{ color: '#999999', fontSize: 12, marginTop: 4 }}>
-                                    {selectedPC?.ip || 'Selecteer een gevonden pc'}
+                                    {selectedPC?.ip || 'Select a discovered PC'}
                                 </Text>
                             </View>
                             <Text style={{ color: '#ffffff', fontSize: 18 }}>
@@ -1041,7 +1041,7 @@ function MusicScreenContent() {
                             }}>
                                 {discoveredPCs.length === 0 ? (
                                     <Text style={{ color: '#999999', padding: 14 }}>
-                                        Geen pc's gevonden op dit netwerk.
+                                        No PCs found on this network.
                                     </Text>
                                 ) : discoveredPCs.map(pc => (
                                     <TouchableOpacity
@@ -1065,14 +1065,14 @@ function MusicScreenContent() {
                         )}
 
                         <Text style={{ color: connected ? '#70d18c' : '#ff7777', marginBottom: 18 }}>
-                            {connected ? 'Verbonden' : discoveryMessage}
+                            {connected ? 'Connected' : discoveryMessage}
                         </Text>
 
                         <TouchableOpacity
                             style={styles.syncButton}
                             onPress={() => setSyncVisible(true)}
                         >
-                            <Text style={styles.syncButtonText}>↻ Sync muziek</Text>
+                            <Text style={styles.syncButtonText}>↻ Sync music</Text>
                         </TouchableOpacity>
                     </View>
                 )}
@@ -1081,9 +1081,9 @@ function MusicScreenContent() {
                     <View style={styles.page}>
                         <View style={styles.pageHeader}>
                             <View>
-                                <Text style={styles.heading}>Afspeelwachtrij</Text>
+                                <Text style={styles.heading}>Play Queue</Text>
                                 <Text style={styles.pageSubtitle}>
-                                    {queue.length} nummers
+                                    {queue.length} tracks
                                 </Text>
                             </View>
                         </View>
@@ -1143,7 +1143,7 @@ function MusicScreenContent() {
                     <Text style={[
                         styles.navigationLabel,
                         isMusicActive && styles.navigationActive
-                    ]}>Muziek</Text>
+                    ]}>Music</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1185,7 +1185,7 @@ function MusicScreenContent() {
                     <Text style={[
                         styles.navigationLabel,
                         isQueueActive && styles.navigationActive
-                    ]}>Wachtrij</Text>
+                    ]}>Queue</Text>
                 </TouchableOpacity>
             </View>
 
