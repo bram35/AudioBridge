@@ -17,6 +17,42 @@ class MusicController {
         return this.musicModel.getPlaylists();
     }
 
+    async scanSavedMusicFolders() {
+        const folders = this.musicModel.database.prepare(`
+            SELECT folder_path
+            FROM music_folders
+            ORDER BY added_at ASC
+        `).all();
+
+        const results = [];
+
+        for (const folder of folders) {
+            try {
+                const scanResult = await this.musicModel.scanMusicFolder(
+                    folder.folder_path
+                );
+
+                results.push({
+                    folderPath: folder.folder_path,
+                    ...scanResult
+                });
+            } catch (error) {
+                console.error(
+                    'Muziekmap opnieuw scannen mislukt:',
+                    folder.folder_path,
+                    error
+                );
+
+                results.push({
+                    folderPath: folder.folder_path,
+                    error: error.message
+                });
+            }
+        }
+
+        return results;
+    }
+
     registerHandlers() {
         this.ipcMain.handle('get-songs', () => {
             return this.musicModel.getSongs();
@@ -36,6 +72,17 @@ class MusicController {
 
         this.ipcMain.handle('get-playlist-songs', (event, playlistId) => {
             return this.musicModel.getPlaylistSongs(playlistId);
+        });
+
+        this.ipcMain.handle('refresh-music', async () => {
+            const results = await this.scanSavedMusicFolders();
+
+            this.onPlaylistsChange();
+
+            return {
+                foldersScanned: results.length,
+                results
+            };
         });
 
         this.ipcMain.handle('create-playlist', async (event, name) => {
@@ -146,10 +193,17 @@ class MusicController {
                 return { canceled: true };
             }
 
+            const folderPath = result.filePaths[0];
+
             try {
                 const scanResult = await this.musicModel.scanMusicFolder(
-                    result.filePaths[0]
+                    folderPath
                 );
+
+                this.musicModel.database.prepare(`
+                    INSERT OR IGNORE INTO music_folders (folder_path)
+                    VALUES (?)
+                `).run(folderPath);
 
                 return {
                     canceled: false,

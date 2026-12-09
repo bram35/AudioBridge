@@ -46,7 +46,6 @@ export default class LibraryController {
             }
 
             this.renderLibrary();
-
             this.queueController?.renderQueue();
         } catch (error) {
             this.musicResult.textContent =
@@ -147,13 +146,44 @@ export default class LibraryController {
     }
 
     async refreshLibrary() {
-        await this.loadSongs();
-        await this.loadAlbums();
+        this.refreshButton.disabled = true;
+        this.musicResult.textContent = 'Scanning saved music folders...';
 
-        if (this.playlistController) {
-            await this.playlistController.loadPlaylists();
+        try {
+            const result = await window.bridge.refreshMusic();
+
+            await this.loadSongs();
+            await this.loadAlbums();
+
+            if (this.playlistController) {
+                await this.playlistController.loadPlaylists();
+            }
+
+            const imported = result.results.reduce(
+                (total, folder) => total + (folder.imported || 0),
+                0
+            );
+
+            const failed = result.results.reduce(
+                (total, folder) => total + (folder.failed || 0),
+                0
+            );
+
+            const errors = result.results.filter(folder => folder.error);
+
+            this.musicResult.textContent =
+                `Refresh complete. ${result.foldersScanned} folder(s) scanned, ` +
+                `${imported} track(s) imported, ${failed} failed.` +
+                (errors.length > 0
+                    ? ` ${errors.length} folder(s) could not be scanned.`
+                    : '');
+        } catch (error) {
+            this.musicResult.textContent =
+                'Something went wrong while refreshing the library.';
+
+            console.error('Bibliotheek verversen mislukt:', error);
+        } finally {
+            this.refreshButton.disabled = false;
         }
-
-        this.musicResult.textContent = 'Library refreshed.';
     }
 }

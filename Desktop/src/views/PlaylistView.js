@@ -111,6 +111,7 @@ export default class PlaylistView {
         }
 
         songs.forEach(song => {
+        console.log(song.title, song.track_number);
             const item = document.createElement('div');
             item.className = 'song';
 

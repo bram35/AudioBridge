@@ -134,7 +134,10 @@ class MusicModel {
             SELECT *
             FROM songs
             WHERE album = ? AND artist = ?
-            ORDER BY title COLLATE NOCASE
+            ORDER BY
+                CASE WHEN track_number IS NULL OR track_number = 0 THEN 1 ELSE 0 END,
+                track_number ASC,
+                title COLLATE NOCASE
         `).all(album, artist);
 
         return songs.map(song => this.formatSong(song));
@@ -244,7 +247,8 @@ class MusicModel {
                 album,
                 duration,
                 format,
-                cover_path
+                cover_path,
+                track_number
             )
             VALUES (
                 @file_path,
@@ -253,7 +257,8 @@ class MusicModel {
                 @album,
                 @duration,
                 @format,
-                @cover_path
+                @cover_path,
+                @track_number
             )
             ON CONFLICT(file_path) DO UPDATE SET
                 title = excluded.title,
@@ -261,7 +266,8 @@ class MusicModel {
                 album = excluded.album,
                 duration = excluded.duration,
                 format = excluded.format,
-                cover_path = excluded.cover_path
+                cover_path = excluded.cover_path,
+                track_number = excluded.track_number
         `);
 
         let imported = 0;
@@ -270,6 +276,10 @@ class MusicModel {
         for (const filePath of audioFiles) {
             try {
                 const metadata = await parseFile(filePath);
+
+                console.log('TRACK:', metadata.common.track);
+                console.log('NATIVE:', metadata.native);
+
                 const coverPath = await this.getCoverPath(filePath);
 
                 insertSong.run({
@@ -287,7 +297,12 @@ class MusicModel {
                     format: path.extname(filePath)
                         .replace('.', '')
                         .toUpperCase(),
-                    cover_path: coverPath
+                    cover_path: coverPath,
+                    track_number: Number(
+                        metadata.native?.['ID3v2.3']?.find(
+                            tag => tag.id === 'TRCK'
+                        )?.value
+                    ) || null
                 });
 
                 imported++;

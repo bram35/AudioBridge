@@ -23,6 +23,7 @@ class DatabaseService {
                 duration REAL,
                 format TEXT,
                 cover_path TEXT,
+                track_number INTEGER,
                 added_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -48,29 +49,37 @@ class DatabaseService {
 
                 UNIQUE (playlist_id, song_id)
             );
-            
+
+            CREATE TABLE IF NOT EXISTS music_folders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                folder_path TEXT NOT NULL UNIQUE,
+                added_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
         `);
 
         const playlistColumns = this.database.pragma('table_info(playlists)');
 
         if (!playlistColumns.some(column => column.name === 'cover_path')) {
             this.database.exec(`
-        ALTER TABLE playlists
-        ADD COLUMN cover_path TEXT
-    `);
+                ALTER TABLE playlists
+                ADD COLUMN cover_path TEXT
+            `);
         }
-        const columns = this.database
-            .prepare('PRAGMA table_info(songs)')
-            .all();
 
-        const hasCoverPath = columns.some(
-            column => column.name === 'cover_path'
-        );
+        const columns = this.database.pragma('table_info(songs)');
 
-        if (!hasCoverPath) {
-            this.database.exec(
-                'ALTER TABLE songs ADD COLUMN cover_path TEXT'
-            );
+        if (!columns.some(column => column.name === 'cover_path')) {
+            this.database.exec(`
+                ALTER TABLE songs
+                ADD COLUMN cover_path TEXT
+            `);
+        }
+
+        if (!columns.some(column => column.name === 'track_number')) {
+            this.database.exec(`
+                ALTER TABLE songs
+                ADD COLUMN track_number INTEGER
+            `);
         }
 
         console.log('Muziekdatabase geopend:', this.databasePath);
