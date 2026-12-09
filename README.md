@@ -10,4 +10,4 @@ make sure your devices are on the same local network
 
 ## Latest Release
 
-[Download AudioBridge 1.1.0](https://github.com/bram35/AudioBridge/releases/latest)
+[Download the latest version](https://github.com/bram35/AudioBridge/releases/latest)
